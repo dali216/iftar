@@ -1,0 +1,74 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>إفطار صائم - رواد الخير</title>
+<meta name="claude:search" content="Iftar meal distribution app in Tunisian Arabic: register beneficiaries by scanning QR cards, hand out meals in stages, and follow totals on a dashboard.">
+<style>
+:root{color-scheme:light dark;--bg:#f4f7f5;--card:#fff;--ink:#12352b;--mute:#5d776e;--gold:#e9a23b;--ok:#1f8a66;--no:#b93a4f}
+@media(prefers-color-scheme:dark){:root{--bg:#0c1f19;--card:#153129;--ink:#eaf5f0;--mute:#98b5aa}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif}main{max-width:600px;margin:auto;padding:14px 14px calc(90px + env(safe-area-inset-bottom))}
+.h{background:#12503d;color:#fff;border-radius:18px;padding:16px;font-size:22px;font-weight:800}
+.c{background:var(--card);border-radius:14px;padding:12px;margin:10px 0;box-shadow:0 2px 8px #0001}
+input,select,button{font:inherit;padding:11px;border-radius:10px;border:1px solid #8884;background:var(--card);color:var(--ink);box-sizing:border-box}
+.c input,.c select,.w{width:100%;margin:5px 0}button{font-weight:700}.p{background:var(--gold);color:#12352b;border:0}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}.g b{display:block;font-size:32px}small{color:var(--mute)}
+#msg{position:sticky;top:8px;z-index:2}#msg div{padding:12px;border-radius:12px;color:#fff;margin:8px 0}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}nav button{flex:1;border:0}
+</style></head><body><main><div class="h">🌙 إفطار صائم<br><small style="color:#ffd58f">جمعية روّاد الخير</small></div><div id="msg"></div><div id="app">استنى شوية…</div></main>
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+const URL_='https://XXXX.supabase.co', KEY='ANON_PUBLIC_KEY'; // حط معلومات Supabase متاعك
+const DEMO=KEY==='ANON_PUBLIC_KEY', sb=DEMO?null:supabase.createClient(URL_,KEY);
+const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Tunis'}).format(new Date());
+let me,tab='scan',day=today(),B=[],D=[],Z=[],U=[],cur=null,cam=null;
+let mem={zones:['رجال','نساء','محلي','حي شاكر','SDF','المدينة','الزهراء'].map(name=>({name})),ben:[{code:'RK-001-AAAAAA',name:'عائلة تجريبية',phone:'',zone:'محلي',meals:5}],dist:[]};
+function say(t,bad){$('msg').innerHTML=`<div style="background:var(--${bad?'no':'ok'})">${esc(t)}</div>`;setTimeout(()=>$('msg').innerHTML='',4000)}
+async function all(t,f){let o=[],i=0;for(;;){let q=sb.from(t).select();if(f)q=q.eq('day',f);const{data,error}=await q.order(t==='if_ben'?'code':t==='if_zones'?'name':'id').range(i,i+999);if(error)throw error;o.push(...data);if(data.length<1000)return o;i+=1000}}
+async function load(){try{
+ if(DEMO){me={role:'admin'};B=mem.ben;Z=mem.zones;D=mem.dist.filter(d=>d.day===day);return draw()}
+ const{data:{session}}=await sb.auth.getSession();if(!session)return login();
+ U=await all('if_staff');me=U.find(u=>u.id===session.user.id);
+ if(!me||me.role==='pending')return $('app').innerHTML='<div class="c">حسابك يستنى في موافقة الأدمين.<button class="w" onclick="sb.auth.signOut().then(load)">اخرج</button></div>';
+ [B,Z,D]=await Promise.all([all('if_ben'),all('if_zones'),all('if_dist',day)]);draw()}catch(e){say('مشكل: '+e.message,1)}}
+function login(){$('app').innerHTML=`<div class="c"><input id="nm" placeholder="الاسم (للتسجيل الجديد)"><input id="em" type="email" placeholder="الإيميل"><input id="pw" type="password" placeholder="كلمة السر"><button class="w p" onclick="auth(0)">ادخل</button><button class="w" onclick="auth(1)">حساب جديد</button></div>`}
+async function auth(n){const c={email:$('em').value,password:$('pw').value};const{error}=n?await sb.auth.signUp({...c,options:{data:{name:$('nm').value}}}):await sb.auth.signInWithPassword(c);error?say(error.message,1):load()}
+async function write(q,ok){const{error}=await q;if(error)say(error.message,1);else say(ok);await load()}
+async function stop(){if(cam){const c=cam;cam=null;try{await c.stop();c.clear()}catch(e){}}}
+async function scan(){await stop();try{cam=new Html5Qrcode('rd');await cam.start({facingMode:'environment'},{fps:10,qrbox:220},async t=>{if(!cam)return;await stop();found(t)})}catch(e){cam=null;say('الكاميرا ما تحلّتش. اكتب رقم الكارت.',1)}}
+function found(t){t=String(t).trim().toUpperCase();if(/^\d{1,3}$/.test(t))t='RK-'+t.padStart(3,'0');
+ const b=B.find(b=>b.code===t||b.code.startsWith(t+'-'));
+ if(!b&&!/^RK-\d{3}-[0-9A-F]{6}$/.test(t))return say('كارت موش مسجّل: لازم تعمل Scan للـ QR',1);
+ cur=b?b.code:t;tab='scan';draw()}
+const given=c=>D.filter(d=>d.code===c).reduce((a,d)=>a+d.qty,0);
+function form(b,code){return`<input id="n" placeholder="الاسم واللقب" value="${esc(b?.name)}"><input id="t" type="tel" placeholder="التليفون (اختياري)" value="${esc(b?.phone)}"><select id="z">${Z.map(z=>`<option ${b?.zone===z.name?'selected':''}>${esc(z.name)}</option>`).join('')}</select><input id="m" type="number" min="1" max="100" placeholder="عدد الوجبات في النهار" value="${b?.meals||''}"><button class="w p" onclick="save('${code}',${!b})">سجّل</button>`}
+function save(code,isNew){const r={code,name:$('n').value.trim(),phone:$('t').value.trim(),zone:$('z').value,meals:+$('m').value};
+ if(!r.name||!Number.isInteger(r.meals)||r.meals<1||r.meals>100)return say('عمّر الاسم وعدد الوجبات (1 حتى 100)',1);
+ if(DEMO){const b=B.find(b=>b.code===code);b?Object.assign(b,r):B.push(r);say('تسجّل');return draw()}
+ write(isNew?sb.from('if_ben').insert(r):sb.from('if_ben').update(r).eq('code',code),'تسجّل')}
+async function give(){const q=+$('q').value,b=B.find(b=>b.code===cur);
+ if(!Number.isInteger(q)||q<1||q>b.meals-given(cur))return say('الكمية أكثر من الباقي ولا غالطة',1);
+ $('gv').disabled=true;
+ if(DEMO){mem.dist.push({code:cur,day:today(),qty:q});say('تسلّمت '+q);return load()}
+ day=today();await write(sb.rpc('if_give',{p_code:cur,p_qty:q}),'تسلّمت '+q)}
+function card(){const b=B.find(b=>b.code===cur);if(!b)return`<div class="c"><b>كارت جديد ${cur.slice(0,6)}</b>${form(null,cur)}</div>`;
+ const left=b.meals-given(cur);
+ return`<div class="c"><h2>${esc(b.name)}</h2><small>${cur.slice(0,6)}، ${esc(b.zone)}</small><p>المخصّص ${b.meals}، تسلّم ${given(cur)}، <b>الباقي ${left}</b></p>${left>0?`<input id="q" type="number" min="1" max="${left}" value="${left}"><button id="gv" class="w p" onclick="give()">سلّم الوجبات</button>`:'<b>✅ خذا حصّتو الكل اليوم</b>'}</div>${me.role==='admin'?`<details class="c"><summary>بدّل المعلومات</summary>${form(b,cur)}</details>`:''}`}
+function list(q=''){return B.filter(b=>(b.name+b.phone+b.zone+b.code.slice(0,6)).toLowerCase().includes(q.toLowerCase())).map(b=>`<div class="c" onclick="found('${b.code}')"><b>${esc(b.name)}</b><br><small>${b.code.slice(0,6)}، ${esc(b.zone)} ${esc(b.phone)}</small><br>${given(b.code)} / ${b.meals} وجبات</div>`).join('')}
+async function xls(){const f=$('f1').value,t=$('f2').value;if(!f||!t||f>t)return say('ثبّت في التواريخ',1);
+ let L=[];if(DEMO)L=mem.dist.filter(d=>d.day>=f&&d.day<=t);else for(let i=0;;i+=1000){const{data,error}=await sb.from('if_dist').select().gte('day',f).lte('day',t).order('id').range(i,i+999);if(error)return say(error.message,1);L.push(...data);if(data.length<1000)break}
+ const ben=c=>B.find(b=>b.code===c)||{},days=[...new Set(L.map(d=>d.day))].sort(),sum=l=>l.reduce((a,d)=>a+d.qty,0);
+ const wb=XLSX.utils.book_new(),add=(n,r)=>{const s=XLSX.utils.aoa_to_sheet(r);s['!cols']=r[0].map(()=>({wch:18}));XLSX.utils.book_append_sheet(wb,s,n)};
+ add('المستفيدين',[['الكارت','الاسم','التليفون','المنطقة','الحصّة في النهار',...days,'المجموع'],...B.map(b=>{const l=L.filter(d=>d.code===b.code);return[b.code.slice(0,6),b.name,b.phone,b.zone,b.meals,...days.map(x=>sum(l.filter(d=>d.day===x))),sum(l)]})]);
+ add('المناطق',[['المنطقة','المستفيدين','وجبات توزّعت'],...Z.map(z=>[z.name,B.filter(b=>b.zone===z.name).length,sum(L.filter(d=>ben(d.code).zone===z.name))])]);
+ add('التوزيع',[['اليوم','الوقت','الكارت','الاسم','الكمية'],...L.map(d=>[d.day,d.at?new Date(d.at).toLocaleTimeString('fr-TN',{timeZone:'Africa/Tunis'}):'',d.code.slice(0,6),ben(d.code).name,d.qty])]);
+ wb.Workbook={Views:[{RTL:true}]};XLSX.writeFile(wb,'iftar_'+f+'_'+t+'.xlsx')}
+function dash(){const sum=(l,k)=>l.reduce((a,x)=>a+x[k],0),all_=sum(B,'meals'),g=sum(D,'qty');
+ return`<input class="w" type="date" value="${day}" onchange="day=this.value||today();load()"><div class="g">${[['المستفيدين',B.length],['المخصّصة',all_],['توزّعت',g],['الباقي',all_-g]].map(([l,v])=>`<div class="c">${l}<b>${v}</b></div>`).join('')}</div>${Z.map(z=>{const l=B.filter(b=>b.zone===z.name);return`<div class="c">${esc(z.name)}: ${l.reduce((a,b)=>a+given(b.code),0)} / ${sum(l,'meals')}</div>`}).join('')}<div class="c"><label>من<input id="f1" type="date" value="${day}"></label><label>حتى<input id="f2" type="date" value="${day}"></label><button class="w p" onclick="xls()">📊 نزّل Excel</button></div>`}
+function team(){return`<div class="c"><input id="nz" placeholder="منطقة جديدة"><button class="w" onclick="addZone()">زيد المنطقة</button></div>${U.map(u=>`<div class="c">${esc(u.name)}<select onchange="write(sb.from('if_staff').update({role:this.value}).eq('id','${u.id}'),'تبدّل')" ${u.id===me.id?'disabled':''}>${['pending','volunteer','admin'].map(r=>`<option ${u.role===r?'selected':''}>${r}</option>`).join('')}</select></div>`).join('')}${DEMO?'':'<button class="w" onclick="sb.auth.signOut().then(load)">اخرج</button>'}`}
+function addZone(){const name=$('nz').value.trim();if(!name)return;if(DEMO){Z.push({name});return draw()}write(sb.from('if_zones').insert({name}),'تزادت')}
+function draw(){stop();if(me.role!=='admin')tab='scan';if(tab!=='scan')cur=null;
+ $('app').innerHTML=(tab==='scan'?`<div id="rd"></div><button class="w p" style="margin-top:10px" onclick="scan()">📷 Scan QR</button><div style="display:flex;gap:6px"><input class="w" id="mc" placeholder="ولا اكتب رقم الكارت (مثلا 1)"><button onclick="found($('mc').value)">لوّج</button></div>${DEMO?`<button class="w" onclick="found('RK-002-BBBBBB')">تجربة: كارت جديد</button><small>نسخة تجربة: المعلومات ما تتسجّلش.</small>`:''}${cur?card():''}`:tab==='ben'?`<input class="w" placeholder="لوّج بالاسم، التليفون، المنطقة" oninput="$('ls').innerHTML=list(this.value)"><div id="ls">${list()}</div>`:tab==='dash'?dash():team())
+ +(me.role==='admin'?`<nav>${[['scan','Scan'],['ben','المستفيدين'],['dash','الإحصائيات'],['team','الإدارة']].map(([k,l])=>`<button class="${tab===k?'p':''}" onclick="tab='${k}';cur=null;draw()">${l}</button>`).join('')}</nav>`:'')}
+load();
+</script></body></html>
