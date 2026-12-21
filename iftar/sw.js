@@ -1,4 +1,4 @@
-const CACHE_NAME = "iftar-saem-v5";
+const CACHE_NAME = "iftar-saem-v6";
 const APP_SHELL = ["/iftar/", "/iftar/index.html", "/iftar/app.js", "/iftar/manifest.webmanifest", "/iftar/icons/icon.svg"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
