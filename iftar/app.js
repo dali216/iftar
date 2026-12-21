@@ -33,15 +33,16 @@ function setScannerMode(mode){
  scannerMode=mode;
  show("actionHome",false);show("scanWorkspace",true);
  $("workspaceTitle").textContent=mode==="add"?"تسجيل مستفيد جديد":"Scan للتوزيع";
- $("addModeBtn").classList.toggle("secondary",mode!=="add");
- $("deliveryModeBtn").classList.toggle("secondary",mode!=="delivery");
- $("modeHint").textContent=mode==="add"?"وضع إضافة مستفيد: امسح QR جديدًا غير مسجّل.":"وضع التوزيع: امسح QR لمستفيد مسجّل.";
- show("registerPanel",false);show("personPanel",false);show("payloadBox",false);currentPayload=null;currentPerson=null;
- msg("scanMsg",mode==="add"?"وضع إضافة مستفيد: امسح QR جديدًا غير مسجّل.":"وضع التوزيع: امسح QR لمستفيد مسجّل.");
+ $("modeHint").textContent=mode==="add"?"أدخل بيانات المستفيد، وبعد الحفظ يتم إنشاء QR خاص به للطباعة.":"امسح QR الذي تم إنشاؤه للمستفيد عند تسجيله.";
+ show("registerPanel",mode==="add");show("personPanel",false);show("payloadBox",false);currentPayload=null;currentPerson=null;
+ show("scannerColumn",mode!=="add");show("generatedQrCard",false);
+ if(mode==="add"){stopCamera();msg("scanMsg","أدخل بيانات المستفيد ثم اضغط حفظ. سيتم توليد QR تلقائيًا.","ok");}
+ else{msg("scanMsg","الكاميرا جاهزة لمسح QR المستفيد.");}
 }
 async function handleScan(decoded){
  if(busy)return;busy=true;
  try{
+  if(scannerMode!=="delivery")return;
   const payload=String(decoded||"").trim();
   if(!payload){msg("scanMsg","الرمز غير صالح.","err");return;}
   scanned(payload);msg("scanMsg","تمت قراءة الرمز، جاري البحث...");
@@ -80,14 +81,22 @@ $("loginForm").addEventListener("submit",async e=>{
 });
 $("logoutBtn").onclick=async()=>{await stopCamera();await db.auth.signOut();show("appView",false);show("loginView");};
 $("registerForm").addEventListener("submit",async e=>{
- e.preventDefault();if(!currentPayload)return;
- $("savePersonBtn").disabled=true;msg("registerMsg","جاري الحفظ...");
+ e.preventDefault();
+ $("savePersonBtn").disabled=true;msg("registerMsg","جاري حفظ البيانات وإنشاء QR...");
  const {data:{user}}=await db.auth.getUser();
+ currentPayload="IFTAR15-"+crypto.randomUUID();
  const row={qr_payload:currentPayload,full_name:$("personName").value.trim(),phone:$("personPhone").value.trim()||null,meals_allocated:Number($("personMeals").value),meals_delivered:0,zone:$("personZone").value.trim()||null,created_by:user.id};
  const {data,error}=await db.from("iftar_people").insert(row).select().single();
  $("savePersonBtn").disabled=false;
  if(error){msg("registerMsg","فشل الحفظ: "+error.message,"err");return;}
- await loadPeople();displayPerson(data);msg("scanMsg","تم تسجيل المستفيد بنجاح وربط معلوماته بهذا الـ QR.","ok");
+ await loadPeople();
+ $("registerForm").classList.add("hidden");
+ $("generatedQr").innerHTML="";
+ if(!window.QRCode){msg("registerMsg","تم حفظ المستفيد، لكن مكتبة إنشاء QR لم تتحمّل. أعد تحميل الصفحة لإظهار الرمز.","err");return;}
+ new QRCode($("generatedQr"),{text:currentPayload,width:240,height:240,colorDark:"#000000",colorLight:"#ffffff",correctLevel:QRCode.CorrectLevel.H});
+ $("generatedQrName").textContent=data.full_name;
+ show("generatedQrCard");
+ msg("registerMsg","تم تسجيل المستفيد وإنشاء QR الخاص به بنجاح.","ok");
 });
 $("deliverBtn").onclick=async()=>{
  if(!currentPerson)return;
@@ -110,5 +119,5 @@ async function startCamera(){
 }
 $("startBtn").onclick=startCamera;
 async function stopCamera(){if(scanner&&scanning){await scanner.stop();await scanner.clear();}scanning=false;$("startBtn").disabled=false;$("stopBtn").disabled=true;}
-$("stopBtn").onclick=stopCamera;$("hidePersonBtn").onclick=()=>show("personPanel",false);$("refreshBtn").onclick=loadPeople;$("searchInput").addEventListener("input",render);$("openRegister").onclick=()=>{setScannerMode("add");startCamera();};$("openDistribution").onclick=()=>{setScannerMode("delivery");startCamera();};$("backHomeBtn").onclick=async()=>{await stopCamera();show("scanWorkspace",false);show("actionHome",true);show("registerPanel",false);show("personPanel",false);currentPayload=null;currentPerson=null;};
+$("stopBtn").onclick=stopCamera;$("printQrBtn").onclick=()=>{const qr=$("generatedQr").querySelector("canvas")||$("generatedQr").querySelector("img");if(!qr)return;const src=qr.tagName==="CANVAS"?qr.toDataURL("image/png"):qr.src;const w=window.open("","_blank");w.document.write('<html lang="ar"><head><title>QR المستفيد</title><style>body{font-family:Arial;text-align:center;padding:30px}img{width:300px;height:300px}h2{margin-bottom:8px}</style></head><body><h2>جمعية رواد الخير - إفطار صائم 15</h2><h3>'+esc($("generatedQrName").textContent)+'</h3><img src="'+src+'"><p>رمز المستفيد الخاص</p></body></html>');w.document.close();w.onload=()=>w.print();};$("hidePersonBtn").onclick=()=>show("personPanel",false);$("refreshBtn").onclick=loadPeople;$("searchInput").addEventListener("input",render);$("openRegister").onclick=()=>{setScannerMode("add");};$("openDistribution").onclick=()=>{setScannerMode("delivery");startCamera();};$("backHomeBtn").onclick=async()=>{await stopCamera();show("scanWorkspace",false);show("actionHome",true);show("registerPanel",false);show("personPanel",false);currentPayload=null;currentPerson=null;};
 checkAdmin();
