@@ -23,6 +23,15 @@ create table if not exists public.iftar_people (
   constraint iftar_delivery_limit check (meals_delivered <= meals_allocated)
 );
 
+-- Preprinted QR card inventory. Each code can be assigned once only.
+create table if not exists public.iftar_qr_pool (
+  card_number text not null unique,
+  qr_payload text primary key,
+  sort_order integer not null unique,
+  person_id uuid unique references public.iftar_people(id) on delete set null,
+  assigned_at timestamptz
+);
+
 create table if not exists public.iftar_delivery_log (
   id uuid primary key default gen_random_uuid(),
   person_id uuid not null references public.iftar_people(id) on delete cascade,
@@ -34,6 +43,7 @@ create table if not exists public.iftar_delivery_log (
 alter table public.iftar_staff enable row level security;
 alter table public.iftar_people enable row level security;
 alter table public.iftar_delivery_log enable row level security;
+alter table public.iftar_qr_pool enable row level security;
 
 drop policy if exists iftar_staff_read_self on public.iftar_staff;
 create policy iftar_staff_read_self on public.iftar_staff
@@ -69,6 +79,38 @@ create policy iftar_log_staff_insert on public.iftar_delivery_log
 for insert to authenticated with check (delivered_by = auth.uid() and exists (
   select 1 from public.iftar_staff s where s.user_id = auth.uid() and s.active = true
 ));
+
+-- Register a beneficiary and atomically reserve the next unused preprinted QR code.
+create or replace function public.register_iftar_person(
+  p_full_name text, p_phone text, p_meals_allocated integer, p_zone text
+)
+returns public.iftar_people
+language plpgsql
+security definer
+set search_path = public
+as $func$
+declare
+  v_staff boolean;
+  v_code text;
+  v_person public.iftar_people;
+begin
+  select exists (select 1 from public.iftar_staff where user_id = auth.uid() and active = true) into v_staff;
+  if not v_staff then raise exception 'حسابك غير مفعّل للتسجيل'; end if;
+  if nullif(trim(p_full_name), '') is null then raise exception 'اسم المستفيد إجباري'; end if;
+  if p_meals_allocated is null or p_meals_allocated < 1 then raise exception 'عدد الوجبات غير صالح'; end if;
+  select qr_payload into v_code from public.iftar_qr_pool
+   where person_id is null order by sort_order for update skip locked limit 1;
+  if v_code is null then raise exception 'انتهت رموز QR الجاهزة. أضف دفعة جديدة من الرموز.'; end if;
+  insert into public.iftar_people(qr_payload, full_name, phone, meals_allocated, meals_delivered, zone, created_by)
+  values (v_code, trim(p_full_name), nullif(trim(coalesce(p_phone,'')),''), p_meals_allocated, 0, nullif(trim(coalesce(p_zone,'')),''), auth.uid())
+  returning * into v_person;
+  update public.iftar_qr_pool set person_id = v_person.id, assigned_at = now() where qr_payload = v_code;
+  return v_person;
+end;
+$func$;
+
+revoke all on function public.register_iftar_person(text,text,integer,text) from public;
+grant execute on function public.register_iftar_person(text,text,integer,text) to authenticated;
 
 create or replace function public.record_iftar_delivery(p_person_id uuid, p_quantity integer)
 returns public.iftar_people
