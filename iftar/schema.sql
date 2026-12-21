@@ -1,64 +1,14 @@
--- IFTAR SAEM 15 — Supabase schema compatible with /iftar/app.js
+-- IFTAR SAEM 15 — dedicated schema for QR beneficiaries and distribution staff
 create extension if not exists pgcrypto;
 
--- Staff profiles and roles
-create table if not exists public.profiles (
-  id uuid primary key references auth.users(id) on delete cascade,
+create table if not exists public.iftar_staff (
+  user_id uuid primary key references auth.users(id) on delete cascade,
   full_name text,
-  role text not null default 'pending' check (role in ('pending','volunteer','admin')),
+  role text not null default 'volunteer' check (role in ('admin','volunteer')),
+  active boolean not null default true,
   created_at timestamptz not null default now()
 );
 
-create or replace function public.handle_new_iftar_user()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
-begin
-  insert into public.profiles (id, full_name, role)
-  values (new.id, coalesce(new.raw_user_meta_data->>'full_name', new.raw_user_meta_data->>'name', new.email), 'pending')
-  on conflict (id) do nothing;
-  return new;
-end;
-$$;
-
-drop trigger if exists on_auth_user_created_iftar on auth.users;
-create trigger on_auth_user_created_iftar
-after insert on auth.users
-for each row execute function public.handle_new_iftar_user();
-
--- Backfill profiles for accounts that already exist
-insert into public.profiles (id, full_name, role)
-select id, coalesce(raw_user_meta_data->>'full_name', raw_user_meta_data->>'name', email), 'pending'
-from auth.users
-on conflict (id) do nothing;
-
-create or replace function public.is_admin()
-returns boolean
-language sql
-stable
-security definer
-set search_path = public
-as $$
-  select exists (
-    select 1 from public.profiles
-    where id = auth.uid() and role = 'admin'
-  );
-$$;
-
-alter table public.profiles enable row level security;
-drop policy if exists profiles_select_self_or_admin on public.profiles;
-create policy profiles_select_self_or_admin on public.profiles
-for select to authenticated
-using (id = auth.uid() or public.is_admin());
-drop policy if exists profiles_admin_update on public.profiles;
-create policy profiles_admin_update on public.profiles
-for update to authenticated
-using (public.is_admin())
-with check (public.is_admin());
-
--- Beneficiaries: one existing printed QR code per person
 create table if not exists public.iftar_people (
   id uuid primary key default gen_random_uuid(),
   qr_payload text not null unique,
@@ -81,34 +31,86 @@ create table if not exists public.iftar_delivery_log (
   delivered_by uuid references auth.users(id)
 );
 
+alter table public.iftar_staff enable row level security;
 alter table public.iftar_people enable row level security;
 alter table public.iftar_delivery_log enable row level security;
 
-drop policy if exists iftar_people_admin_select on public.iftar_people;
-create policy iftar_people_admin_select on public.iftar_people
-for select to authenticated using (public.is_admin());
-drop policy if exists iftar_people_admin_insert on public.iftar_people;
-create policy iftar_people_admin_insert on public.iftar_people
-for insert to authenticated with check (public.is_admin() and created_by = auth.uid());
-drop policy if exists iftar_people_admin_update on public.iftar_people;
-create policy iftar_people_admin_update on public.iftar_people
-for update to authenticated using (public.is_admin()) with check (public.is_admin());
-drop policy if exists iftar_people_admin_delete on public.iftar_people;
-create policy iftar_people_admin_delete on public.iftar_people
-for delete to authenticated using (public.is_admin());
+drop policy if exists iftar_staff_read_self on public.iftar_staff;
+create policy iftar_staff_read_self on public.iftar_staff
+for select to authenticated using (user_id = auth.uid());
 
-drop policy if exists iftar_log_admin_select on public.iftar_delivery_log;
-create policy iftar_log_admin_select on public.iftar_delivery_log
-for select to authenticated using (public.is_admin());
-drop policy if exists iftar_log_admin_insert on public.iftar_delivery_log;
-create policy iftar_log_admin_insert on public.iftar_delivery_log
-for insert to authenticated with check (public.is_admin() and delivered_by = auth.uid());
+drop policy if exists iftar_people_staff_select on public.iftar_people;
+create policy iftar_people_staff_select on public.iftar_people
+for select to authenticated using (exists (
+  select 1 from public.iftar_staff s where s.user_id = auth.uid() and s.active = true
+));
+drop policy if exists iftar_people_staff_insert on public.iftar_people;
+create policy iftar_people_staff_insert on public.iftar_people
+for insert to authenticated with check (
+  created_by = auth.uid() and exists (
+    select 1 from public.iftar_staff s where s.user_id = auth.uid() and s.active = true
+  )
+);
+drop policy if exists iftar_people_staff_update on public.iftar_people;
+create policy iftar_people_staff_update on public.iftar_people
+for update to authenticated using (exists (
+  select 1 from public.iftar_staff s where s.user_id = auth.uid() and s.active = true
+)) with check (exists (
+  select 1 from public.iftar_staff s where s.user_id = auth.uid() and s.active = true
+));
+
+drop policy if exists iftar_log_staff_select on public.iftar_delivery_log;
+create policy iftar_log_staff_select on public.iftar_delivery_log
+for select to authenticated using (exists (
+  select 1 from public.iftar_staff s where s.user_id = auth.uid() and s.active = true
+));
+drop policy if exists iftar_log_staff_insert on public.iftar_delivery_log;
+create policy iftar_log_staff_insert on public.iftar_delivery_log
+for insert to authenticated with check (delivered_by = auth.uid() and exists (
+  select 1 from public.iftar_staff s where s.user_id = auth.uid() and s.active = true
+));
+
+create or replace function public.record_iftar_delivery(p_person_id uuid, p_quantity integer)
+returns public.iftar_people
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_person public.iftar_people;
+  v_staff boolean;
+  v_now timestamptz := now();
+begin
+  select exists (select 1 from public.iftar_staff
+    where user_id = auth.uid() and active = true) into v_staff;
+  if not v_staff then raise exception 'حسابك غير مفعّل للتوزيع'; end if;
+  if p_quantity is null or p_quantity < 1 then raise exception 'الكمية غير صالحة'; end if;
+  select * into v_person from public.iftar_people where id = p_person_id for update;
+  if not found then raise exception 'المستفيد غير موجود'; end if;
+  if v_person.last_delivery_at is not null
+     and v_person.last_delivery_at > v_now - interval '12 hours' then
+    raise exception 'تم تسجيل تسليم خلال آخر 12 ساعة';
+  end if;
+  if v_person.meals_delivered + p_quantity > v_person.meals_allocated then
+    raise exception 'الكمية تتجاوز الرصيد المتبقي';
+  end if;
+  update public.iftar_people
+  set meals_delivered = meals_delivered + p_quantity, last_delivery_at = v_now
+  where id = p_person_id returning * into v_person;
+  insert into public.iftar_delivery_log(person_id, quantity, delivered_at, delivered_by)
+  values (p_person_id, p_quantity, v_now, auth.uid());
+  return v_person;
+end;
+$$;
+
+revoke all on function public.record_iftar_delivery(uuid, integer) from public;
+grant execute on function public.record_iftar_delivery(uuid, integer) to authenticated;
 
 create index if not exists iftar_people_created_at_idx on public.iftar_people(created_at desc);
 create index if not exists iftar_people_zone_idx on public.iftar_people(zone);
 create index if not exists iftar_delivery_log_person_time_idx on public.iftar_delivery_log(person_id, delivered_at desc);
 
--- IMPORTANT: after running this SQL, promote your own account to admin:
--- update public.profiles
--- set role = 'admin'
--- where id = (select id from auth.users where email = 'YOUR_LOGIN_EMAIL');
+-- Create an auth user first, then register that account as staff:
+-- insert into public.iftar_staff(user_id, full_name, role)
+-- select id, 'Admin', 'admin' from auth.users where email = 'YOUR_LOGIN_EMAIL'
+-- on conflict (user_id) do update set role = 'admin', active = true;
