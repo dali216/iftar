@@ -1,36 +1,114 @@
-create table if_staff(id uuid primary key references auth.users on delete cascade, name text not null, role text not null default 'pending' check(role in('pending','volunteer','admin')));
-create table if_zones(name text primary key);
-insert into if_zones values('رجال'),('نساء'),('محلي'),('حي شاكر'),('SDF'),('المدينة'),('الزهراء');
-create table if_ben(code text primary key check(code ~ '^RK-[0-9]{3}-[0-9A-F]{6}$'), name text not null, phone text, zone text not null references if_zones, meals int not null check(meals between 1 and 100));
-create table if_dist(id bigint generated always as identity primary key, code text not null references if_ben on delete cascade, day date not null, qty int not null check(qty>0), by_id uuid default auth.uid(), at timestamptz default now());
+-- IFTAR SAEM 15 — Supabase schema compatible with /iftar/app.js
+create extension if not exists pgcrypto;
 
-create function if_new_user() returns trigger language plpgsql security definer set search_path=public as $$
-begin insert into if_staff(id,name) values(new.id,coalesce(new.raw_user_meta_data->>'name',new.email)); return new; end $$;
-create trigger if_on_signup after insert on auth.users for each row execute function if_new_user();
-create function if_role() returns text language sql stable security definer set search_path=public as $$ select role from if_staff where id=auth.uid() $$;
+-- Staff profiles and roles
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  full_name text,
+  role text not null default 'pending' check (role in ('pending','volunteer','admin')),
+  created_at timestamptz not null default now()
+);
 
-create function if_give(p_code text, p_qty int) returns void language plpgsql security definer set search_path=public as $$
-declare m int; s int; d date := (now() at time zone 'Africa/Tunis')::date;
+create or replace function public.handle_new_iftar_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
 begin
- if coalesce(if_role(),'') not in('admin','volunteer') then raise exception 'ما عندكش صلاحية'; end if;
- select meals into m from if_ben where code=p_code for update;
- if m is null then raise exception 'الكود موش مسجّل'; end if;
- select coalesce(sum(qty),0) into s from if_dist where code=p_code and day=d;
- if p_qty is null or p_qty<1 or s+p_qty>m then raise exception 'الكمية أكثر من الباقي'; end if;
- insert into if_dist(code,day,qty) values(p_code,d,p_qty);
-end $$;
+  insert into public.profiles (id, full_name, role)
+  values (new.id, coalesce(new.raw_user_meta_data->>'full_name', new.raw_user_meta_data->>'name', new.email), 'pending')
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
 
-alter table if_staff enable row level security; alter table if_zones enable row level security;
-alter table if_ben enable row level security; alter table if_dist enable row level security;
-create policy r on if_staff for select using(id=auth.uid() or if_role()='admin');
-create policy a on if_staff for update using(if_role()='admin') with check(if_role()='admin');
-create policy r on if_zones for select using(if_role() in('admin','volunteer'));
-create policy a on if_zones for all using(if_role()='admin') with check(if_role()='admin');
-create policy r on if_ben for select using(if_role() in('admin','volunteer'));
-create policy i on if_ben for insert with check(if_role() in('admin','volunteer'));
-create policy a on if_ben for all using(if_role()='admin') with check(if_role()='admin');
-create policy r on if_dist for select using(if_role() in('admin','volunteer'));
-create policy a on if_dist for delete using(if_role()='admin');
+drop trigger if exists on_auth_user_created_iftar on auth.users;
+create trigger on_auth_user_created_iftar
+after insert on auth.users
+for each row execute function public.handle_new_iftar_user();
 
--- أوّل أدمين: سجّل في التطبيق ومبعد
--- update if_staff set role='admin' where id=(select id from auth.users where email='EMAIL@TE3EK');
+-- Backfill profiles for accounts that already exist
+insert into public.profiles (id, full_name, role)
+select id, coalesce(raw_user_meta_data->>'full_name', raw_user_meta_data->>'name', email), 'pending'
+from auth.users
+on conflict (id) do nothing;
+
+create or replace function public.is_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.profiles
+    where id = auth.uid() and role = 'admin'
+  );
+$$;
+
+alter table public.profiles enable row level security;
+drop policy if exists profiles_select_self_or_admin on public.profiles;
+create policy profiles_select_self_or_admin on public.profiles
+for select to authenticated
+using (id = auth.uid() or public.is_admin());
+drop policy if exists profiles_admin_update on public.profiles;
+create policy profiles_admin_update on public.profiles
+for update to authenticated
+using (public.is_admin())
+with check (public.is_admin());
+
+-- Beneficiaries: one existing printed QR code per person
+create table if not exists public.iftar_people (
+  id uuid primary key default gen_random_uuid(),
+  qr_payload text not null unique,
+  full_name text not null,
+  phone text,
+  zone text,
+  meals_allocated integer not null check (meals_allocated > 0),
+  meals_delivered integer not null default 0 check (meals_delivered >= 0),
+  last_delivery_at timestamptz,
+  created_by uuid references auth.users(id),
+  created_at timestamptz not null default now(),
+  constraint iftar_delivery_limit check (meals_delivered <= meals_allocated)
+);
+
+create table if not exists public.iftar_delivery_log (
+  id uuid primary key default gen_random_uuid(),
+  person_id uuid not null references public.iftar_people(id) on delete cascade,
+  quantity integer not null check (quantity > 0),
+  delivered_at timestamptz not null default now(),
+  delivered_by uuid references auth.users(id)
+);
+
+alter table public.iftar_people enable row level security;
+alter table public.iftar_delivery_log enable row level security;
+
+drop policy if exists iftar_people_admin_select on public.iftar_people;
+create policy iftar_people_admin_select on public.iftar_people
+for select to authenticated using (public.is_admin());
+drop policy if exists iftar_people_admin_insert on public.iftar_people;
+create policy iftar_people_admin_insert on public.iftar_people
+for insert to authenticated with check (public.is_admin() and created_by = auth.uid());
+drop policy if exists iftar_people_admin_update on public.iftar_people;
+create policy iftar_people_admin_update on public.iftar_people
+for update to authenticated using (public.is_admin()) with check (public.is_admin());
+drop policy if exists iftar_people_admin_delete on public.iftar_people;
+create policy iftar_people_admin_delete on public.iftar_people
+for delete to authenticated using (public.is_admin());
+
+drop policy if exists iftar_log_admin_select on public.iftar_delivery_log;
+create policy iftar_log_admin_select on public.iftar_delivery_log
+for select to authenticated using (public.is_admin());
+drop policy if exists iftar_log_admin_insert on public.iftar_delivery_log;
+create policy iftar_log_admin_insert on public.iftar_delivery_log
+for insert to authenticated with check (public.is_admin() and delivered_by = auth.uid());
+
+create index if not exists iftar_people_created_at_idx on public.iftar_people(created_at desc);
+create index if not exists iftar_people_zone_idx on public.iftar_people(zone);
+create index if not exists iftar_delivery_log_person_time_idx on public.iftar_delivery_log(person_id, delivered_at desc);
+
+-- IMPORTANT: after running this SQL, promote your own account to admin:
+-- update public.profiles
+-- set role = 'admin'
+-- where id = (select id from auth.users where email = 'YOUR_LOGIN_EMAIL');
