@@ -86,6 +86,9 @@ $("deliverBtn").onclick=async()=>{
  const {data,error}=await db.from("iftar_people").update({meals_delivered:next,last_delivery_at:deliveredAt}).eq("id",currentPerson.id).eq("meals_delivered",currentPerson.meals_delivered).select().maybeSingle();
  $("deliverBtn").disabled=false;
  if(error||!data){msg("deliverMsg",error?"فشل تسجيل التسليم: "+error.message:"تم تحديث السجل من جهاز آخر. أعد مسح الرمز.","err");return;}
+ const {data:{user}}=await db.auth.getUser();
+ const {error:logError}=await db.from("iftar_delivery_log").insert({person_id:currentPerson.id,quantity:amount,delivered_at:deliveredAt,delivered_by:user.id});
+ if(logError){msg("deliverMsg","تم تحديث العدد لكن تعذّر حفظ سجل العملية: "+logError.message,"err");}
  await loadPeople();displayPerson(data);msg("deliverMsg","تم تسجيل تسليم "+amount+" وجبة.","ok");
 };
 $("startBtn").onclick=async()=>{
