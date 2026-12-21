@@ -24,7 +24,7 @@ function render(){
  $("sPeople").textContent=people.length;$("sAllocated").textContent=allocated;$("sDelivered").textContent=delivered;$("sRemaining").textContent=allocated-delivered;
  const q=$("searchInput").value.trim().toLowerCase();
  const list=people.filter(p=>[p.full_name,p.qr_payload,p.phone,p.zone].join(" ").toLowerCase().includes(q));
- $("peopleTable").innerHTML=list.map(p=>{const done=Number(p.meals_delivered)>=Number(p.meals_allocated);return '<tr><td><b>'+esc(p.full_name)+'</b></td><td><code>'+esc(p.qr_payload)+'</code></td><td>'+esc(p.phone||"—")+'</td><td>'+esc(p.zone||"—")+'</td><td>'+p.meals_allocated+'</td><td>'+p.meals_delivered+'</td><td><span class="pill '+(done?"done":"")+'">'+(done?"اكتمل التسليم":(p.meals_delivered?"تسليم جزئي":"في الانتظار"))+'</span></td></tr>';}).join("")||'<tr><td colspan="6">لا توجد نتائج.</td></tr>';
+ $("peopleTable").innerHTML=list.map(p=>{const done=Number(p.meals_delivered)>=Number(p.meals_allocated);return '<tr><td><b>'+esc(p.full_name)+'</b></td><td><code>'+esc(p.qr_payload)+'</code></td><td>'+esc(p.phone||"—")+'</td><td>'+esc(p.zone||"—")+'</td><td>'+p.meals_allocated+'</td><td>'+p.meals_delivered+'</td><td><span class="pill '+(done?"done":"")+'">'+(done?"اكتمل التسليم":(p.meals_delivered?"تسليم جزئي":"في الانتظار"))+'</span></td></tr>';}).join("")||'<tr><td colspan="7">لا توجد نتائج.</td></tr>';
 }
 function scanned(payload){
  currentPayload=payload;currentPerson=null;$("payloadText").textContent=payload;show("payloadBox");show("personPanel",false);show("registerPanel",false);
