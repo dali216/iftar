@@ -36,7 +36,7 @@ function setScannerMode(mode){
  $("modeHint").textContent=mode==="add"?"أدخل بيانات المستفيد، وبعد الحفظ يتم إنشاء QR خاص به للطباعة.":"امسح QR الذي تم إنشاؤه للمستفيد عند تسجيله.";
  show("registerPanel",mode==="add");show("personPanel",false);show("payloadBox",false);currentPayload=null;currentPerson=null;
  show("scannerColumn",mode!=="add");show("generatedQrCard",false);
- if(mode==="add"){stopCamera();msg("scanMsg","أدخل بيانات المستفيد ثم اضغط حفظ. سيتم توليد QR تلقائيًا.","ok");}
+ if(mode==="add"){$("registerForm").classList.remove("hidden");$("registerForm").reset();stopCamera();msg("scanMsg","أدخل بيانات المستفيد ثم اضغط حفظ. سيتم توليد QR تلقائيًا.","ok");}
  else{msg("scanMsg","الكاميرا جاهزة لمسح QR المستفيد.");}
 }
 async function handleScan(decoded){
