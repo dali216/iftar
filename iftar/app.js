@@ -3,7 +3,7 @@ const SUPABASE_URL="https://srfwrnqeywlpvraysedr.supabase.co";
 const SUPABASE_ANON_KEY="sb_publishable_k93k2yPmVMBUxRuyWRTDig_9VVPsdMM";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id);
-let scanner=null, scanning=false, busy=false, currentPayload=null, currentPerson=null, people=[];
+let scanner=null, scanning=false, busy=false, currentPayload=null, currentPerson=null, people=[], scannerMode="delivery";
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function msg(id,text,type=""){const e=$(id);e.className="message "+type;e.textContent=text;}
 function show(id,on=true){$(id).classList.toggle("hidden",!on);}
@@ -29,6 +29,13 @@ function render(){
 function scanned(payload){
  currentPayload=payload;currentPerson=null;$("payloadText").textContent=payload;show("payloadBox");show("personPanel",false);show("registerPanel",false);
 }
+function setScannerMode(mode){
+ scannerMode=mode;
+ $("addModeBtn").classList.toggle("secondary",mode!=="add");
+ $("deliveryModeBtn").classList.toggle("secondary",mode!=="delivery");
+ show("registerPanel",false);show("personPanel",false);show("payloadBox",false);currentPayload=null;currentPerson=null;
+ msg("scanMsg",mode==="add"?"وضع إضافة مستفيد: امسح QR جديدًا غير مسجّل.":"وضع التوزيع: امسح QR لمستفيد مسجّل.");
+}
 async function handleScan(decoded){
  if(busy)return;busy=true;
  try{
@@ -37,8 +44,13 @@ async function handleScan(decoded){
   scanned(payload);msg("scanMsg","تمت قراءة الرمز، جاري البحث...");
   const {data,error}=await db.from("iftar_people").select("*").eq("qr_payload",payload).maybeSingle();
   if(error){msg("scanMsg","خطأ في البحث: "+error.message,"err");return;}
-  if(data){displayPerson(data);msg("scanMsg","تم العثور على المنتفع.","ok");}
-  else{show("registerPanel");msg("scanMsg","هذا الرمز غير مسجّل. أدخل بيانات المنتفع.","ok");}
+  if(data){
+   if(scannerMode==="add"){msg("scanMsg","هذا QR مسجّل مسبقًا. لا يمكن إنشاء مستفيد مكرّر؛ انتقل إلى وضع التوزيع.","err");}
+   else{displayPerson(data);msg("scanMsg","تم العثور على المنتفع.","ok");}
+  }else{
+   if(scannerMode==="add"){show("registerPanel");msg("scanMsg","QR جديد. أدخل بيانات المستفيد ثم احفظ لتسجيله مباشرة.","ok");}
+   else{msg("scanMsg","هذا QR غير مسجّل. انتقل إلى وضع إضافة مستفيد لتسجيله أولًا.","err");}
+  }
  }finally{setTimeout(()=>busy=false,1200);}
 }
 function displayPerson(p){
@@ -93,5 +105,5 @@ $("startBtn").onclick=async()=>{
  catch(e){msg("scanMsg","تعذّر تشغيل الكاميرا. تأكد من HTTPS ومنح صلاحية الكاميرا.","err");}
 };
 async function stopCamera(){if(scanner&&scanning){await scanner.stop();await scanner.clear();}scanning=false;$("startBtn").disabled=false;$("stopBtn").disabled=true;}
-$("stopBtn").onclick=stopCamera;$("hidePersonBtn").onclick=()=>show("personPanel",false);$("refreshBtn").onclick=loadPeople;$("searchInput").addEventListener("input",render);
+$("stopBtn").onclick=stopCamera;$("hidePersonBtn").onclick=()=>show("personPanel",false);$("refreshBtn").onclick=loadPeople;$("searchInput").addEventListener("input",render);$("addModeBtn").onclick=()=>setScannerMode("add");$("deliveryModeBtn").onclick=()=>setScannerMode("delivery");
 checkAdmin();
