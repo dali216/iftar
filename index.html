@@ -32,7 +32,39 @@ details summary{cursor:pointer;font-weight:750;color:var(--accent)}
 @media(max-width:899px){main{padding:18px 16px 105px}nav{top:auto;right:50%;bottom:0;transform:translateX(50%);width:min(720px,calc(100% - 18px));flex-direction:row;justify-content:space-around;gap:5px;border-radius:19px 19px 0 0;padding:8px 9px calc(8px + env(safe-area-inset-bottom))}nav button{flex:1;min-width:0;text-align:center;padding:10px 4px;font-size:12px}nav button:before{display:block;margin:0 auto 2px;font-size:17px}}
 @media(max-width:480px){main{padding:12px 11px 100px}.h{padding:17px 18px;border-radius:18px;font-size:20px}.h:before{width:42px;height:42px;flex-basis:42px;border-radius:13px}.c{padding:15px;border-radius:16px}.g{gap:9px}.g .c{padding:15px 12px}.g b{font-size:29px}nav button{font-size:10px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
-</style></head><body><main><div class="h"><span style="position:absolute;right:39px;top:29px;font-size:23px;color:#fff">✦</span><span style="padding-right:58px">إفطار صائم<br><small>جمعية روّاد الخير · منصة إدارة التوزيع</small></span></div><div id="msg"></div><div id="app">استنى شوية…</div></main>
+/* Refined visual layer: same screens and workflow */
+:root{--bg:#f4f6fb;--card:#fff;--ink:#182238;--mute:#7d879b;--accent:#5146d8;--accent2:#168f91;--ok:#13866f;--no:#d94f68;--line:#e7eaf2;--shadow:0 12px 34px rgba(25,35,65,.065)}
+body{background:radial-gradient(ellipse at 8% 0%,#e9edff 0,transparent 34%),radial-gradient(ellipse at 100% 60%,#e8f7f5 0,transparent 28%),var(--bg)}
+main{max-width:1320px;padding-top:30px}
+.h{min-height:112px;padding:24px 28px;border:1px solid #ffffff24;background:linear-gradient(112deg,#171d3b 0%,#303d78 58%,#167f83 120%);border-radius:25px;box-shadow:0 18px 42px rgba(34,44,91,.16)}
+.h:before{content:"";position:absolute;right:25px;top:50%;transform:translateY(-50%);width:54px;height:54px;border-radius:18px;background:linear-gradient(145deg,#ffffff2b,#ffffff0a);border:1px solid #ffffff3d;box-shadow:inset 0 1px 0 #ffffff55}
+.h:after{left:-55px;top:-130px}
+.h .brand-mark{position:absolute;right:41px;top:50%;transform:translateY(-50%);width:23px;height:23px;color:#fff}
+.h .brand-copy{padding-right:76px;display:block}
+.h .brand-copy small{font-size:12px;color:#d9e6f5!important}
+.c{border-radius:20px;border-color:#e8ebf3;padding:22px;box-shadow:0 9px 28px rgba(25,35,65,.045)}
+.c:hover{transform:translateY(-1px);box-shadow:0 15px 34px rgba(25,35,65,.075)}
+input,select,button{min-height:44px;border-radius:13px;border-color:#e1e5ef}
+input,select{background:#fbfcff}
+input:focus,select:focus{background:#fff;box-shadow:0 0 0 4px #5146d812}
+button{display:inline-flex;align-items:center;justify-content:center;gap:9px}
+button .ico{width:18px;height:18px;flex:0 0 18px}
+.p{background:linear-gradient(115deg,#5146d8,#7065e9);box-shadow:0 8px 19px #5146d82b}
+.p:hover{box-shadow:0 11px 23px #5146d83a}
+.g .c{border:1px solid #e9ebf5;background:linear-gradient(145deg,#fff,#f9faff)}
+.g .c b{color:#5146d8}
+nav{right:22px;width:196px;padding:11px;border-radius:22px;box-shadow:0 18px 48px rgba(24,34,65,.12);border-color:#e8ebf3}
+nav button{min-height:48px;gap:11px;text-align:right;font-weight:650;color:#6e7890}
+nav button:before{display:none}
+nav button .ico{width:19px;height:19px;color:currentColor}
+nav button.p{background:linear-gradient(110deg,#f0efff,#f6f5ff);color:#5146d8}
+#rd{background:#f8f9fd;border:1px dashed #dce1ee}
+#msg div{border-radius:14px}
+details summary{padding:4px 0}
+@media(min-width:900px){main{padding-right:250px;max-width:1440px}.h{margin-bottom:25px}}
+@media(max-width:899px){nav{right:50%;width:min(720px,calc(100% - 18px))}}
+@media(max-width:480px){.h{min-height:96px;padding:17px 15px}.h:before{right:16px;width:46px;height:46px}.h .brand-copy{padding-right:61px}.h .brand-mark{right:28px;width:20px;height:20px}.c{padding:16px}.g .c{padding:15px 12px}}
+</style></head><body><main><div class="h"><svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 14.5 9.5 21.2 12 14.5 14.5 12 21.2 9.5 14.5 2.8 12 9.5 9.5 12 2.8Z"/></svg><span class="brand-copy">إفطار صائم<br><small>جمعية روّاد الخير · منصة إدارة التوزيع</small></span></div><div id="msg"></div><div id="app">استنى شوية…</div></main>
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
