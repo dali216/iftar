@@ -23,8 +23,8 @@ function render(){
  const allocated=people.reduce((s,p)=>s+Number(p.meals_allocated),0),delivered=people.reduce((s,p)=>s+Number(p.meals_delivered),0);
  $("sPeople").textContent=people.length;$("sAllocated").textContent=allocated;$("sDelivered").textContent=delivered;$("sRemaining").textContent=allocated-delivered;
  const q=$("searchInput").value.trim().toLowerCase();
- const list=people.filter(p=>[p.full_name,p.phone,p.zone].join(" ").toLowerCase().includes(q));
- $("peopleTable").innerHTML=list.map(p=>{const done=Number(p.meals_delivered)>=Number(p.meals_allocated);return '<tr><td><b>'+esc(p.full_name)+'</b></td><td>'+esc(p.phone||"—")+'</td><td>'+esc(p.zone||"—")+'</td><td>'+p.meals_allocated+'</td><td>'+p.meals_delivered+'</td><td><span class="pill '+(done?"done":"")+'">'+(done?"اكتمل التسليم":(p.meals_delivered?"تسليم جزئي":"في الانتظار"))+'</span></td></tr>';}).join("")||'<tr><td colspan="6">لا توجد نتائج.</td></tr>';
+ const list=people.filter(p=>[p.full_name,p.qr_payload,p.phone,p.zone].join(" ").toLowerCase().includes(q));
+ $("peopleTable").innerHTML=list.map(p=>{const done=Number(p.meals_delivered)>=Number(p.meals_allocated);return '<tr><td><b>'+esc(p.full_name)+'</b></td><td><code>'+esc(p.qr_payload)+'</code></td><td>'+esc(p.phone||"—")+'</td><td>'+esc(p.zone||"—")+'</td><td>'+p.meals_allocated+'</td><td>'+p.meals_delivered+'</td><td><span class="pill '+(done?"done":"")+'">'+(done?"اكتمل التسليم":(p.meals_delivered?"تسليم جزئي":"في الانتظار"))+'</span></td></tr>';}).join("")||'<tr><td colspan="6">لا توجد نتائج.</td></tr>';
 }
 function scanned(payload){
  currentPayload=payload;currentPerson=null;$("payloadText").textContent=payload;show("payloadBox");show("personPanel",false);show("registerPanel",false);
@@ -82,21 +82,27 @@ $("loginForm").addEventListener("submit",async e=>{
 $("logoutBtn").onclick=async()=>{await stopCamera();await db.auth.signOut();show("appView",false);show("loginView");};
 $("registerForm").addEventListener("submit",async e=>{
  e.preventDefault();
- $("savePersonBtn").disabled=true;msg("registerMsg","جاري حفظ البيانات وإنشاء QR...");
- const {data:{user}}=await db.auth.getUser();
- currentPayload="IFTAR15-"+crypto.randomUUID();
- const row={qr_payload:currentPayload,full_name:$("personName").value.trim(),phone:$("personPhone").value.trim()||null,meals_allocated:Number($("personMeals").value),meals_delivered:0,zone:$("personZone").value.trim()||null,created_by:user.id};
- const {data,error}=await db.from("iftar_people").insert(row).select().single();
+ $("savePersonBtn").disabled=true;msg("registerMsg","جاري حجز QR وتسجيل المستفيد...");
+ const {data,error}=await db.rpc("register_iftar_person",{
+  p_full_name:$("personName").value.trim(),
+  p_phone:$("personPhone").value.trim()||null,
+  p_meals_allocated:Number($("personMeals").value),
+  p_zone:$("personZone").value.trim()||null
+ });
  $("savePersonBtn").disabled=false;
- if(error){msg("registerMsg","فشل الحفظ: "+error.message,"err");return;}
+ if(error){msg("registerMsg","فشل التسجيل: "+error.message,"err");return;}
+ const person=Array.isArray(data)?data[0]:data;
+ if(!person||!person.qr_payload){msg("registerMsg","لم يرجع كود QR من قاعدة البيانات. راجع إعداد SQL.","err");return;}
+ currentPayload=person.qr_payload;
  await loadPeople();
  $("registerForm").classList.add("hidden");
  $("generatedQr").innerHTML="";
- if(!window.QRCode){msg("registerMsg","تم حفظ المستفيد، لكن مكتبة إنشاء QR لم تتحمّل. أعد تحميل الصفحة لإظهار الرمز.","err");return;}
+ if(!window.QRCode){msg("registerMsg","تم حفظ المستفيد، لكن مكتبة إنشاء QR لم تتحمّل.","err");return;}
  new QRCode($("generatedQr"),{text:currentPayload,width:240,height:240,colorDark:"#000000",colorLight:"#ffffff",correctLevel:QRCode.CorrectLevel.H});
- $("generatedQrName").textContent=data.full_name;
+ $("generatedQrName").textContent=person.full_name;
+ $("generatedQrCode").textContent=currentPayload;
  show("generatedQrCard");
- msg("registerMsg","تم تسجيل المستفيد وإنشاء QR الخاص به بنجاح.","ok");
+ msg("registerMsg","تم تسجيل المستفيد وإسناد QR جاهز من البطاقات المطبوعة.","ok");
 });
 $("deliverBtn").onclick=async()=>{
  if(!currentPerson)return;
@@ -119,5 +125,5 @@ async function startCamera(){
 }
 $("startBtn").onclick=startCamera;
 async function stopCamera(){if(scanner&&scanning){await scanner.stop();await scanner.clear();}scanning=false;$("startBtn").disabled=false;$("stopBtn").disabled=true;}
-$("stopBtn").onclick=stopCamera;$("printQrBtn").onclick=()=>{const qr=$("generatedQr").querySelector("canvas")||$("generatedQr").querySelector("img");if(!qr)return;const src=qr.tagName==="CANVAS"?qr.toDataURL("image/png"):qr.src;const w=window.open("","_blank");w.document.write('<html lang="ar"><head><title>QR المستفيد</title><style>body{font-family:Arial;text-align:center;padding:30px}img{width:300px;height:300px}h2{margin-bottom:8px}</style></head><body><h2>جمعية رواد الخير - إفطار صائم 15</h2><h3>'+esc($("generatedQrName").textContent)+'</h3><img src="'+src+'"><p>رمز المستفيد الخاص</p></body></html>');w.document.close();w.onload=()=>w.print();};$("hidePersonBtn").onclick=()=>show("personPanel",false);$("refreshBtn").onclick=loadPeople;$("searchInput").addEventListener("input",render);$("openRegister").onclick=()=>{setScannerMode("add");};$("openDistribution").onclick=()=>{setScannerMode("delivery");startCamera();};$("backHomeBtn").onclick=async()=>{await stopCamera();show("scanWorkspace",false);show("actionHome",true);show("registerPanel",false);show("personPanel",false);currentPayload=null;currentPerson=null;};
+$("stopBtn").onclick=stopCamera;$("printQrBtn").onclick=()=>{const qr=$("generatedQr").querySelector("canvas")||$("generatedQr").querySelector("img");if(!qr)return;const src=qr.tagName==="CANVAS"?qr.toDataURL("image/png"):qr.src;const w=window.open("","_blank");w.document.write('<html lang="ar"><head><title>QR المستفيد</title><style>body{font-family:Arial;text-align:center;padding:30px}img{width:300px;height:300px}h2{margin-bottom:8px}</style></head><body><h2>جمعية رواد الخير - إفطار صائم 15</h2><h3>'+esc($("generatedQrName").textContent)+'</h3><img src="'+src+'"><p><b>Code: '+esc($("generatedQrCode").textContent)+'</b></p><p>جمعية رواد الخير</p></body></html>');w.document.close();w.onload=()=>w.print();};$("hidePersonBtn").onclick=()=>show("personPanel",false);$("refreshBtn").onclick=loadPeople;$("searchInput").addEventListener("input",render);$("openRegister").onclick=()=>{setScannerMode("add");};$("openDistribution").onclick=()=>{setScannerMode("delivery");startCamera();};$("backHomeBtn").onclick=async()=>{await stopCamera();show("scanWorkspace",false);show("actionHome",true);show("registerPanel",false);show("personPanel",false);currentPayload=null;currentPerson=null;};
 checkAdmin();
