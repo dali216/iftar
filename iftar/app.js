@@ -87,7 +87,7 @@ $("registerForm").addEventListener("submit",async e=>{
  const {data,error}=await db.from("iftar_people").insert(row).select().single();
  $("savePersonBtn").disabled=false;
  if(error){msg("registerMsg","فشل الحفظ: "+error.message,"err");return;}
- await loadPeople();displayPerson(data);msg("registerMsg","تم تسجيل المنتفع وربطه بالـ QR الموجود.","ok");
+ await loadPeople();displayPerson(data);msg("scanMsg","تم تسجيل المستفيد بنجاح وربط معلوماته بهذا الـ QR.","ok");
 });
 $("deliverBtn").onclick=async()=>{
  if(!currentPerson)return;
