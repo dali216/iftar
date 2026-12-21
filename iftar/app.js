@@ -44,9 +44,19 @@ async function handleScan(decoded){
 function displayPerson(p){
  currentPerson=p;show("registerPanel",false);show("personPanel");
  const remaining=Number(p.meals_allocated)-Number(p.meals_delivered);
+ const last=p.last_delivery_at?new Date(p.last_delivery_at):null;
+ const hoursSince=last?(Date.now()-last.getTime())/3600000:Infinity;
+ const blocked=hoursSince<12;
+ const status=$("deliveryStatus");
+ if(status){
+  status.className="record "+(blocked?"delivery-red":"delivery-green");
+  status.innerHTML=blocked
+   ? "<strong>تنبيه: تم تسليم وجبة لهذا المنتفع خلال آخر 12 ساعة.</strong><p>آخر تسليم: "+esc(last.toLocaleString("ar-TN"))+"</p><p>باقي تقريباً "+Math.ceil(12-hoursSince)+" ساعة قبل السماح بتسليم جديد.</p>"
+   : "<strong>مسموح بالتسليم</strong><p>لم يتم تسجيل تسليم خلال آخر 12 ساعة.</p>";
+ }
  $("personInfo").innerHTML='<p><strong>الاسم:</strong> '+esc(p.full_name)+'</p><p><strong>الهاتف:</strong> '+esc(p.phone||"—")+'</p><p><strong>المنطقة:</strong> '+esc(p.zone||"—")+'</p><p><strong>المخصص:</strong> '+p.meals_allocated+' وجبة</p><p><strong>المسلّم:</strong> '+p.meals_delivered+' وجبة</p><p><strong>المتبقي:</strong> '+remaining+' وجبة</p>';
- $("deliverAmount").max=remaining;$("deliverAmount").value=remaining?1:0;$("deliverAmount").disabled=remaining<=0;$("deliverBtn").disabled=remaining<=0;
- msg("deliverMsg",remaining?"تأكد من العدد قبل تسجيل التسليم.":"تم تسليم كامل الوجبات لهذا المنتفع.","");
+ $("deliverAmount").max=remaining;$("deliverAmount").value=remaining?1:0;$("deliverAmount").disabled=remaining<=0||blocked;$("deliverBtn").disabled=remaining<=0||blocked;
+ msg("deliverMsg",blocked?"التسليم موقوف مؤقتاً بسبب قاعدة 12 ساعة.":(remaining?"تأكد من العدد قبل تسجيل التسليم.":"تم تسليم كامل الوجبات لهذا المنتفع."),blocked?"err":"");
 }
 $("loginForm").addEventListener("submit",async e=>{
  e.preventDefault();$("loginBtn").disabled=true;msg("loginMsg","جاري تسجيل الدخول...");
@@ -66,11 +76,14 @@ $("registerForm").addEventListener("submit",async e=>{
 });
 $("deliverBtn").onclick=async()=>{
  if(!currentPerson)return;
+ const last=currentPerson.last_delivery_at?new Date(currentPerson.last_delivery_at):null;
+ if(last && Date.now()-last.getTime()<12*60*60*1000){displayPerson(currentPerson);msg("deliverMsg","ممنوع تسجيل تسليم جديد قبل مرور 12 ساعة على آخر تسليم.","err");return;}
  const amount=Number($("deliverAmount").value),remaining=Number(currentPerson.meals_allocated)-Number(currentPerson.meals_delivered);
  if(!Number.isInteger(amount)||amount<1||amount>remaining){msg("deliverMsg","أدخل عددًا صحيحًا لا يتجاوز الوجبات المتبقية.","err");return;}
  $("deliverBtn").disabled=true;
  const next=Number(currentPerson.meals_delivered)+amount;
- const {data,error}=await db.from("iftar_people").update({meals_delivered:next,last_delivery_at:new Date().toISOString()}).eq("id",currentPerson.id).eq("meals_delivered",currentPerson.meals_delivered).select().maybeSingle();
+ const deliveredAt=new Date().toISOString();
+ const {data,error}=await db.from("iftar_people").update({meals_delivered:next,last_delivery_at:deliveredAt}).eq("id",currentPerson.id).eq("meals_delivered",currentPerson.meals_delivered).select().maybeSingle();
  $("deliverBtn").disabled=false;
  if(error||!data){msg("deliverMsg",error?"فشل تسجيل التسليم: "+error.message:"تم تحديث السجل من جهاز آخر. أعد مسح الرمز.","err");return;}
  await loadPeople();displayPerson(data);msg("deliverMsg","تم تسجيل تسليم "+amount+" وجبة.","ok");
