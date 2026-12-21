@@ -1,6 +1,6 @@
 /* Iftar Saem 15 — standalone application */
-const SUPABASE_URL="https://iimzsfbkgugbqkipsdih.supabase.co";
-const SUPABASE_ANON_KEY="sb_publishable_JFAxVtAkqUWJ1XSmhk7TZw_xPyT13dY";
+const SUPABASE_URL="https://srfwrnqeywlpvraysedr.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_k93k2yPmVMBUxRuyWRTDig_9VVPsdMM";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id);
 let scanner=null, scanning=false, busy=false, currentPayload=null, currentPerson=null, people=[];
@@ -10,8 +10,8 @@ function show(id,on=true){$(id).classList.toggle("hidden",!on);}
 async function checkAdmin(){
  const {data:{session}}=await db.auth.getSession();
  if(!session){show("loginView");show("appView",false);return;}
- const {data:profile,error}=await db.from("profiles").select("role").eq("id",session.user.id).maybeSingle();
- if(error||!profile||profile.role!=="admin"){await db.auth.signOut();show("loginView");msg("loginMsg","هذا الحساب ليس لديه صلاحية إدارة.","err");return;}
+ const {data:staff,error}=await db.from("iftar_staff").select("role,active").eq("user_id",session.user.id).maybeSingle();
+ if(error||!staff||!staff.active||!["admin","volunteer"].includes(staff.role)){await db.auth.signOut();show("loginView");msg("loginMsg","هذا الحساب غير مفعّل ضمن فريق التوزيع.","err");return;}
  show("loginView",false);show("appView");await loadPeople();
 }
 async function loadPeople(){
@@ -76,20 +76,16 @@ $("registerForm").addEventListener("submit",async e=>{
 });
 $("deliverBtn").onclick=async()=>{
  if(!currentPerson)return;
- const last=currentPerson.last_delivery_at?new Date(currentPerson.last_delivery_at):null;
- if(last && Date.now()-last.getTime()<12*60*60*1000){displayPerson(currentPerson);msg("deliverMsg","ممنوع تسجيل تسليم جديد قبل مرور 12 ساعة على آخر تسليم.","err");return;}
- const amount=Number($("deliverAmount").value),remaining=Number(currentPerson.meals_allocated)-Number(currentPerson.meals_delivered);
+ const amount=Number($("deliverAmount").value);
+ const remaining=Number(currentPerson.meals_allocated)-Number(currentPerson.meals_delivered);
  if(!Number.isInteger(amount)||amount<1||amount>remaining){msg("deliverMsg","أدخل عددًا صحيحًا لا يتجاوز الوجبات المتبقية.","err");return;}
  $("deliverBtn").disabled=true;
- const next=Number(currentPerson.meals_delivered)+amount;
- const deliveredAt=new Date().toISOString();
- const {data,error}=await db.from("iftar_people").update({meals_delivered:next,last_delivery_at:deliveredAt}).eq("id",currentPerson.id).eq("meals_delivered",currentPerson.meals_delivered).select().maybeSingle();
+ const {data,error}=await db.rpc("record_iftar_delivery",{p_person_id:currentPerson.id,p_quantity:amount});
  $("deliverBtn").disabled=false;
- if(error||!data){msg("deliverMsg",error?"فشل تسجيل التسليم: "+error.message:"تم تحديث السجل من جهاز آخر. أعد مسح الرمز.","err");return;}
- const {data:{user}}=await db.auth.getUser();
- const {error:logError}=await db.from("iftar_delivery_log").insert({person_id:currentPerson.id,quantity:amount,delivered_at:deliveredAt,delivered_by:user.id});
- if(logError){msg("deliverMsg","تم تحديث العدد لكن تعذّر حفظ سجل العملية: "+logError.message,"err");}
- await loadPeople();displayPerson(data);msg("deliverMsg","تم تسجيل تسليم "+amount+" وجبة.","ok");
+ if(error){const blocked=/12 hours|12 ساعة/i.test(error.message);msg("deliverMsg",blocked?"ممنوع: تم تسجيل تسليم خلال آخر 12 ساعة.":"فشل تسجيل التسليم: "+error.message,"err");await loadPeople();const {data:fresh}=await db.from("iftar_people").select("*").eq("id",currentPerson.id).maybeSingle();if(fresh)displayPerson(fresh);return;}
+ const person=Array.isArray(data)?data[0]:data;
+ await loadPeople();if(person)displayPerson(person);
+ msg("deliverMsg","تم تسجيل تسليم "+amount+" وجبة بنجاح.","ok");
 };
 $("startBtn").onclick=async()=>{
  if(scanning)return;
