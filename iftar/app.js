@@ -33,6 +33,7 @@ function setScannerMode(mode){
  scannerMode=mode;
  $("addModeBtn").classList.toggle("secondary",mode!=="add");
  $("deliveryModeBtn").classList.toggle("secondary",mode!=="delivery");
+ $("modeHint").textContent=mode==="add"?"وضع إضافة مستفيد: امسح QR جديدًا غير مسجّل.":"وضع التوزيع: امسح QR لمستفيد مسجّل.";
  show("registerPanel",false);show("personPanel",false);show("payloadBox",false);currentPayload=null;currentPerson=null;
  msg("scanMsg",mode==="add"?"وضع إضافة مستفيد: امسح QR جديدًا غير مسجّل.":"وضع التوزيع: امسح QR لمستفيد مسجّل.");
 }
