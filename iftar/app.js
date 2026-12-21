@@ -31,6 +31,8 @@ function scanned(payload){
 }
 function setScannerMode(mode){
  scannerMode=mode;
+ show("actionHome",false);show("scanWorkspace",true);
+ $("workspaceTitle").textContent=mode==="add"?"تسجيل مستفيد جديد":"Scan للتوزيع";
  $("addModeBtn").classList.toggle("secondary",mode!=="add");
  $("deliveryModeBtn").classList.toggle("secondary",mode!=="delivery");
  $("modeHint").textContent=mode==="add"?"وضع إضافة مستفيد: امسح QR جديدًا غير مسجّل.":"وضع التوزيع: امسح QR لمستفيد مسجّل.";
@@ -100,11 +102,13 @@ $("deliverBtn").onclick=async()=>{
  await loadPeople();if(person)displayPerson(person);
  msg("deliverMsg","تم تسجيل تسليم "+amount+" وجبة بنجاح.","ok");
 };
-$("startBtn").onclick=async()=>{
+async function startCamera(){
  if(scanning)return;
+ if(!window.Html5Qrcode){msg("scanMsg","مكتبة قراءة QR لم تتحمّل. حدّث الصفحة أو تحقق من الإنترنت.","err");return;}
  try{scanner=new Html5Qrcode("reader");await scanner.start({facingMode:"environment"},{fps:10,qrbox:{width:245,height:245}},handleScan,()=>{});scanning=true;$("startBtn").disabled=true;$("stopBtn").disabled=false;msg("scanMsg","الكاميرا جاهزة. وجّهها نحو QR.");}
- catch(e){msg("scanMsg","تعذّر تشغيل الكاميرا. تأكد من HTTPS ومنح صلاحية الكاميرا.","err");}
-};
+ catch(e){msg("scanMsg","تعذّر تشغيل الكاميرا: "+(e.message||e)+". اسمح باستعمال الكاميرا.","err");}
+}
+$("startBtn").onclick=startCamera;
 async function stopCamera(){if(scanner&&scanning){await scanner.stop();await scanner.clear();}scanning=false;$("startBtn").disabled=false;$("stopBtn").disabled=true;}
-$("stopBtn").onclick=stopCamera;$("hidePersonBtn").onclick=()=>show("personPanel",false);$("refreshBtn").onclick=loadPeople;$("searchInput").addEventListener("input",render);$("addModeBtn").onclick=()=>setScannerMode("add");$("deliveryModeBtn").onclick=()=>setScannerMode("delivery");
+$("stopBtn").onclick=stopCamera;$("hidePersonBtn").onclick=()=>show("personPanel",false);$("refreshBtn").onclick=loadPeople;$("searchInput").addEventListener("input",render);$("openRegister").onclick=()=>{setScannerMode("add");startCamera();};$("openDistribution").onclick=()=>{setScannerMode("delivery");startCamera();};$("backHomeBtn").onclick=async()=>{await stopCamera();show("scanWorkspace",false);show("actionHome",true);show("registerPanel",false);show("personPanel",false);currentPayload=null;currentPerson=null;};
 checkAdmin();
