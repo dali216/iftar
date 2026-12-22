@@ -2,80 +2,104 @@ package tn.rouedalkhair.iftar;
 
 import android.app.Activity;
 import android.os.Bundle;
-import android.content.SharedPreferences;
-import android.graphics.Color;
-import android.graphics.Typeface;
+import android.content.*;
+import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
-import android.view.Gravity;
-import android.view.View;
+import android.print.*;
+import android.view.*;
 import android.widget.*;
-import org.json.JSONArray;
-import org.json.JSONObject;
-import java.io.IOException;
+import android.text.*;
+import android.util.TypedValue;
+import com.journeyapps.barcodescanner.*;
+import com.google.zxing.*;
+import com.google.zxing.common.BitMatrix;
+import com.google.zxing.qrcode.QRCodeWriter;
 import okhttp3.*;
+import org.json.*;
+import java.io.IOException;
+import java.util.*;
+import java.util.concurrent.*;
+import java.net.URLEncoder;
 
 public class MainActivity extends Activity {
-    private static final String URL="https://srfwrnqeywlpvraysedr.supabase.co";
-    private static final String KEY="sb_publishable_k93k2yPmVMBUxRuyWRTDig_9VVPsdMM";
-    private static final String PREF="iftar_native_session";
-    private final OkHttpClient http=new OkHttpClient();
-    private SharedPreferences prefs;
-    private LinearLayout root;
-    private String accessToken="";
-    private int navy=Color.rgb(7,29,56), blue=Color.rgb(25,83,128), ink=Color.rgb(16,43,73);
-    private int muted=Color.rgb(125,147,168);
+ private static final String BASE="https://srfwrnqeywlpvraysedr.supabase.co";
+ private static final String API_KEY="sb_publishable_k93k2yPmVMBUxRuyWRTDig_9VVPsdMM";
+ private static final String PREF="iftar_native_session";
+ private final OkHttpClient client=new OkHttpClient();
+ private final ExecutorService io=Executors.newSingleThreadExecutor();
+ private SharedPreferences prefs; private String token="",refreshToken="",uid="";
+ private LinearLayout root,content; private EditText searchBox; private TextView statusView;
+ private final int navy=Color.rgb(7,29,56),blue=Color.rgb(24,83,130),ink=Color.rgb(16,43,73),muted=Color.rgb(125,147,168);
+ private JSONObject currentPerson; private JSONArray people=new JSONArray(); private String pendingQr="";
 
-    @Override public void onCreate(Bundle state){super.onCreate(state);getWindow().setStatusBarColor(navy);getWindow().setNavigationBarColor(navy);prefs=getSharedPreferences(PREF,MODE_PRIVATE);accessToken=prefs.getString("token","");if(!accessToken.isEmpty())checkStaff();else showLogin();}
-
-    private GradientDrawable bg(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(radius);return d;}
-    private TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setGravity(Gravity.RIGHT);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);t.setPadding(0,4,0,4);return t;}
-    private LinearLayout column(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);l.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);return l;}
-    private LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.HORIZONTAL);l.setGravity(Gravity.CENTER_VERTICAL);l.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);return l;}
-    private void base(){root=column();root.setBackgroundColor(Color.rgb(232,242,251));ScrollView sc=new ScrollView(this);sc.setFillViewport(true);sc.addView(root);setContentView(sc);}
-    private void pad(View v,int a){v.setPadding(a,a,a,a);}
-    private void showLogin(){
-        base();LinearLayout card=column();card.setPadding(25,28,25,28);card.setBackground(bg(Color.WHITE,34));LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.setMargins(20,90,20,25);root.addView(card,cp);
-        TextView logo=text("RK",23,Color.rgb(230,189,105),true);logo.setGravity(Gravity.CENTER);logo.setBackground(bg(navy,24));card.addView(logo,new LinearLayout.LayoutParams(62,62));
-        TextView title=text("إفطار صائم 15",26,ink,true);title.setPadding(0,22,0,2);card.addView(title);
-        card.addView(text("جمعية رواد الخير · فضاء فريق التوزيع",13,muted,false));
-        TextView heading=text("تسجيل الدخول",21,ink,true);heading.setPadding(0,30,0,12);card.addView(heading);
-        EditText email=field("البريد الإلكتروني");email.setInputType(33);card.addView(email);
-        EditText pass=field("كلمة المرور");pass.setInputType(129);LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,-2);pp.topMargin=12;card.addView(pass,pp);
-        Button login=button("دخول إلى النظام");LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,56);bp.topMargin=22;card.addView(login,bp);
-        TextView status=text("",13,Color.RED,false);status.setPadding(0,12,0,0);card.addView(status);
-        login.setOnClickListener(v->{String e=email.getText().toString().trim(),p=pass.getText().toString();if(e.isEmpty()||p.isEmpty()){status.setText("أدخل البريد الإلكتروني وكلمة المرور.");return;}login.setEnabled(false);status.setTextColor(blue);status.setText("جاري التحقق من الحساب…");authenticate(e,p,status,login);});
-    }
-    private EditText field(String hint){EditText e=new EditText(this);e.setSingleLine(true);e.setTextSize(15);e.setHint(hint);e.setPadding(16,10,16,10);e.setTextColor(ink);e.setHintTextColor(muted);e.setBackground(bg(Color.rgb(246,250,254),16));return e;}
-    private Button button(String label){Button b=new Button(this);b.setText(label);b.setTextColor(Color.WHITE);b.setTextSize(14);b.setAllCaps(false);b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);b.setBackground(bg(blue,18));return b;}
-    private void authenticate(String email,String password,TextView status,Button btn){
-        try{JSONObject body=new JSONObject().put("email",email).put("password",password);Request req=new Request.Builder().url(URL+"/auth/v1/token?grant_type=password").addHeader("apikey",KEY).addHeader("Content-Type","application/json").post(RequestBody.create(body.toString(),MediaType.parse("application/json"))).build();
-            http.newCall(req).enqueue(new Callback(){public void onFailure(Call c,IOException e){runOnUiThread(()->{status.setText("تعذّر الاتصال. تحقق من الإنترنت.");btn.setEnabled(true);});}
-            public void onResponse(Call c,Response r)throws IOException{String raw=r.body()!=null?r.body().string():"";try{JSONObject o=new JSONObject(raw);if(!r.isSuccessful())throw new Exception(o.optString("msg",o.optString("message","بيانات الدخول غير صحيحة.")));String token=o.getString("access_token"),uid=o.getJSONObject("user").getString("id");prefs.edit().putString("token",token).putString("uid",uid).apply();accessToken=token;runOnUiThread(()->checkStaff());}catch(Exception ex){runOnUiThread(()->{status.setText(ex.getMessage());btn.setEnabled(true);});}finally{r.close();}}});
-        }catch(Exception e){status.setText("تعذّر تجهيز طلب الدخول.");btn.setEnabled(true);}
-    }
-    private void checkStaff(){
-        String uid=prefs.getString("uid","");if(uid.isEmpty()){showLogin();return;}
-        Request req=new Request.Builder().url(URL+"/rest/v1/iftar_staff?select=role,active&user_id=eq."+uid+"&limit=1").addHeader("apikey",KEY).addHeader("Authorization","Bearer "+accessToken).get().build();
-        http.newCall(req).enqueue(new Callback(){public void onFailure(Call c,IOException e){runOnUiThread(()->showMessage("تعذّر الاتصال بقاعدة البيانات. أعد المحاولة."));}
-        public void onResponse(Call c,Response r)throws IOException{String raw=r.body()!=null?r.body().string():"";try{JSONArray arr=new JSONArray(raw);if(!r.isSuccessful()||arr.length()==0||!arr.getJSONObject(0).optBoolean("active")||!(arr.getJSONObject(0).optString("role").equals("admin")||arr.getJSONObject(0).optString("role").equals("volunteer"))){prefs.edit().clear().apply();runOnUiThread(()->showLoginError("هذا الحساب غير مفعّل ضمن فريق التوزيع."));return;}runOnUiThread(()->showDashboard());}catch(Exception e){runOnUiThread(()->showMessage("تعذّر التحقق من صلاحيات الحساب."));}finally{r.close();}}});
-    }
-    private void showLoginError(String message){showLogin();Toast.makeText(this,message,Toast.LENGTH_LONG).show();}
-    private void showMessage(String message){Toast.makeText(this,message,Toast.LENGTH_LONG).show();}
-    private void showDashboard(){
-        base();LinearLayout header=column();header.setPadding(24,26,24,26);header.setBackground(bg(navy,0));root.addView(header);
-        LinearLayout top=row();header.addView(top);TextView logo=text("RK",20,Color.rgb(238,202,126),true);logo.setGravity(Gravity.CENTER);logo.setBackground(bg(Color.rgb(27,66,101),18));top.addView(logo,new LinearLayout.LayoutParams(52,52));
-        LinearLayout names=column();LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(0,-2,1);np.setMargins(12,0,0,0);top.addView(names,np);names.addView(text("إفطار صائم 15",22,Color.WHITE,true));names.addView(text("جمعية رواد الخير",12,Color.rgb(203,222,239),false));
-        Button logout=new Button(this);logout.setText("خروج");logout.setTextColor(Color.WHITE);logout.setTextSize(12);logout.setAllCaps(false);logout.setBackground(bg(Color.rgb(35,75,110),15));top.addView(logout);logout.setOnClickListener(v->{prefs.edit().clear().apply();accessToken="";showLogin();});
-        TextView welcome=text("لوحة القيادة",23,ink,true);welcome.setPadding(22,25,22,5);root.addView(welcome);TextView sub=text("ملخّص عمليات التسجيل والتوزيع",13,muted,false);sub.setPadding(22,0,22,16);root.addView(sub);
-        LinearLayout stats=row();stats.setPadding(12,4,12,8);root.addView(stats);String[] labels={"المنتفعون","الوجبات المخصصة","تم تسليمها","المتبقية"};String[] vals={"—","—","—","—"};for(int i=0;i<4;i++){LinearLayout c=column();c.setPadding(12,17,12,17);c.setBackground(bg(Color.WHITE,20));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(4,0,4,0);stats.addView(c,lp);TextView val=text(vals[i],24,blue,true);val.setGravity(Gravity.CENTER);c.addView(val);TextView lab=text(labels[i],10,muted,true);lab.setGravity(Gravity.CENTER);c.addView(lab);}
-        LinearLayout actions=column();actions.setPadding(18,20,18,20);actions.setBackground(bg(Color.WHITE,25));LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,-2);ap.setMargins(16,12,16,12);root.addView(actions,ap);actions.addView(text("الخدمات",19,ink,true));
-        addAction(actions,"▦","مسح QR للتوزيع","تأكيد تسليم الوجبات");addAction(actions,"＋","تسجيل منتفع جديد","تخصيص بطاقة QR للمستفيد");addAction(actions,"☷","قائمة المنتفعين","بحث ومتابعة الحالات");
-        TextView note=text("نسخة Android Native بـ Java · متصلة بقاعدة بيانات الجمعية",11,muted,false);note.setGravity(Gravity.CENTER);note.setPadding(12,22,12,30);root.addView(note);
-        loadStats(stats);
-    }
-    private void addAction(LinearLayout parent,String icon,String title,String desc){LinearLayout item=row();item.setPadding(15,15,15,15);item.setBackground(bg(Color.rgb(242,248,253),18));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=12;parent.addView(item,p);TextView ic=text(icon,25,blue,true);ic.setGravity(Gravity.CENTER);ic.setBackground(bg(Color.WHITE,15));item.addView(ic,new LinearLayout.LayoutParams(52,52));LinearLayout labels=column();LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(12,0,0,0);item.addView(labels,lp);labels.addView(text(title,15,ink,true));labels.addView(text(desc,11,muted,false));}
-    private void loadStats(LinearLayout stats){
-        Request req=new Request.Builder().url(URL+"/rest/v1/iftar_people?select=meals_allocated,meals_delivered").addHeader("apikey",KEY).addHeader("Authorization","Bearer "+accessToken).get().build();
-        http.newCall(req).enqueue(new Callback(){public void onFailure(Call c,IOException e){}public void onResponse(Call c,Response r)throws IOException{String raw=r.body()!=null?r.body().string():"";try{JSONArray arr=new JSONArray(raw);int alloc=0,del=0;for(int i=0;i<arr.length();i++){JSONObject p=arr.getJSONObject(i);alloc+=p.optInt("meals_allocated");del+=p.optInt("meals_delivered");}final String[] v={String.valueOf(arr.length()),String.valueOf(alloc),String.valueOf(del),String.valueOf(alloc-del)};runOnUiThread(()->{for(int i=0;i<4&&i<stats.getChildCount();i++){LinearLayout c=(LinearLayout)stats.getChildAt(i);((TextView)c.getChildAt(0)).setText(v[i]);}});}catch(Exception e){runOnUiThread(()->showMessage("تعذّر تحميل الإحصائيات."));}finally{r.close();}}});
-    }
+ @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(navy);getWindow().setNavigationBarColor(navy);prefs=getSharedPreferences(PREF,MODE_PRIVATE);token=prefs.getString("token","");refreshToken=prefs.getString("refresh","");uid=prefs.getString("uid","");if(!token.isEmpty())verifyStaff();else loginScreen();}
+ private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+.5f);}
+ private GradientDrawable shape(int c,int r){GradientDrawable d=new GradientDrawable();d.setColor(c);d.setCornerRadius(dp(r));return d;}
+ private TextView txt(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setGravity(Gravity.RIGHT);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);t.setPadding(0,dp(3),0,dp(3));return t;}
+ private LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);return l;}
+ private LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(0);l.setGravity(Gravity.CENTER_VERTICAL);l.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);return l;}
+ private void base(){ScrollView sc=new ScrollView(this);root=col();root.setPadding(dp(16),dp(16),dp(16),dp(28));root.setBackgroundColor(Color.rgb(232,242,251));sc.setFillViewport(true);sc.addView(root);setContentView(sc);}
+ private void add(LinearLayout p,View v,int w,int h,int top){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(w<0?w:dp(w),h<0?h:dp(h));lp.topMargin=dp(top);p.addView(v,lp);}
+ private Button btn(String s){Button b=new Button(this);b.setText(s);b.setTextColor(Color.WHITE);b.setTextSize(14);b.setAllCaps(false);b.setTypeface(null,Typeface.BOLD);b.setBackground(shape(blue,16));return b;}
+ private EditText input(String hint,int type){EditText e=new EditText(this);e.setSingleLine(true);e.setTextSize(15);e.setHint(hint);e.setInputType(type);e.setPadding(dp(14),dp(9),dp(14),dp(9));e.setTextColor(ink);e.setHintTextColor(muted);e.setBackground(shape(Color.rgb(247,251,255),14));return e;}
+ private void header(String subtitle){LinearLayout h=col();h.setPadding(dp(20),dp(20),dp(20),dp(20));h.setBackground(shape(navy,24));root.addView(h);TextView title=txt("إفطار صائم 15",23,Color.WHITE,true);h.addView(title);h.addView(txt("جمعية رواد الخير · "+subtitle,12,Color.rgb(205,225,242),false));}
+ private void message(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
+ private void loginScreen(){
+  base();LinearLayout c=col();c.setPadding(dp(24),dp(26),dp(24),dp(26));c.setBackground(shape(Color.WHITE,28));add(root,c,-1,-2,dp(70));
+  TextView logo=txt("RK",22,Color.rgb(231,190,106),true);logo.setGravity(Gravity.CENTER);logo.setBackground(shape(navy,20));add(c,logo,60,60,0);
+  add(c,txt("إفطار صائم 15",26,ink,true),-1,-2,22);c.addView(txt("فضاء فريق التوزيع · رواد الخير",13,muted,false));add(c,txt("تسجيل الدخول",20,ink,true),-1,-2,28);
+  EditText email=input("البريد الإلكتروني",33),pass=input("كلمة المرور",129);add(c,email,-1,52,8);add(c,pass,-1,52,12);
+  Button go=btn("دخول إلى النظام");add(c,go,-1,54,20);TextView status=txt("",13,Color.RED,false);add(c,status,-1,-2,10);
+  go.setOnClickListener(v->{String em=email.getText().toString().trim(),pw=pass.getText().toString();if(em.isEmpty()||pw.isEmpty()){status.setText("أدخل البريد وكلمة المرور.");return;}go.setEnabled(false);status.setTextColor(blue);status.setText("جاري التحقق…");io.execute(()->{try{JSONObject body=new JSONObject().put("email",em).put("password",pw);JSONObject res=post("/auth/v1/token?grant_type=password",body,false);saveSession(res);runOnUiThread(this::verifyStaff);}catch(Exception ex){runOnUiThread(()->{status.setText(errorText(ex));go.setEnabled(true);});}});});
+ }
+ private void saveSession(JSONObject o)throws Exception{token=o.getString("access_token");refreshToken=o.optString("refresh_token","");uid=o.getJSONObject("user").getString("id");prefs.edit().putString("token",token).putString("refresh",refreshToken).putString("uid",uid).apply();}
+ private JSONObject request(String path,JSONObject body,String method,boolean auth)throws Exception{
+  Request.Builder b=new Request.Builder().url(BASE+path).addHeader("apikey",API_KEY).addHeader("Accept","application/json");
+  if(auth&&!token.isEmpty())b.addHeader("Authorization","Bearer "+token);
+  if(body!=null)b.addHeader("Content-Type","application/json").method(method,RequestBody.create(body.toString(),MediaType.parse("application/json")));
+  else b.method(method,method.equals("GET")?null:RequestBody.create(new byte[0],null));
+  try(Response r=client.newCall(b.build()).execute()){String raw=r.body()!=null?r.body().string():"";if(r.code()==401&&auth&&refreshToken.length()>0){refreshSession();return request(path,body,method,true);}if(!r.isSuccessful())throw new Exception(parseError(raw));if(raw.isEmpty())return new JSONObject();return raw.startsWith("[")?new JSONObject().put("_array",new JSONArray(raw)):new JSONObject(raw);}
+ }
+ private JSONObject post(String path,JSONObject body,boolean auth)throws Exception{return request(path,body,"POST",auth);}
+ private void refreshSession()throws Exception{JSONObject o=post("/auth/v1/token?grant_type=refresh_token",new JSONObject().put("refresh_token",refreshToken),false);saveSession(o);}
+ private String parseError(String raw){try{JSONObject o=new JSONObject(raw);return o.optString("message",o.optString("msg",o.optString("details",raw)));}catch(Exception e){return raw;}}
+ private String errorText(Exception e){return e.getMessage()==null?"حدث خطأ غير متوقع":e.getMessage();}
+ private void verifyStaff(){io.execute(()->{try{JSONObject res=request("/rest/v1/iftar_staff?select=role,active&user_id=eq."+uid+"&limit=1",null,"GET",true);JSONArray a=res.optJSONArray("_array");if(a==null||a.length()==0||!a.getJSONObject(0).optBoolean("active"))throw new Exception("هذا الحساب غير مفعّل ضمن فريق التوزيع.");String role=a.getJSONObject(0).optString("role");if(!role.equals("admin")&&!role.equals("volunteer"))throw new Exception("صلاحيات الحساب غير كافية.");runOnUiThread(this::dashboard);}catch(Exception e){runOnUiThread(()->{prefs.edit().clear().apply();token="";refreshToken="";uid="";loginScreen();message(errorText(e));});}});}
+ private void dashboard(){
+  base();header("لوحة القيادة");LinearLayout top=row();Button out=btn("خروج");add(root,out,-2,46,12);out.setOnClickListener(v->{prefs.edit().clear().apply();token="";refreshToken="";uid="";loginScreen();});
+  add(root,txt("نظرة عامة",22,ink,true),-1,-2,24);
+  LinearLayout stats=row();add(root,stats,-1,-2,12);String[] names={"المنتفعون","المخصص","المسلّم","المتبقي"};TextView[] values=new TextView[4];
+  for(int i=0;i<4;i++){LinearLayout box=col();box.setPadding(dp(8),dp(14),dp(8),dp(14));box.setGravity(Gravity.CENTER);box.setBackground(shape(Color.WHITE,18));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(3),0,dp(3),0);stats.addView(box,lp);values[i]=txt("—",23,blue,true);values[i].setGravity(Gravity.CENTER);box.addView(values[i]);TextView lab=txt(names[i],10,muted,true);lab.setGravity(Gravity.CENTER);box.addView(lab);}
+  add(root,txt("الخدمات",19,ink,true),-1,-2,24);
+  action(root,"▦","مسح QR للتوزيع","قراءة البطاقة وتأكيد تسليم الوجبات",()->scan());
+  action(root,"＋","تسجيل منتفع جديد","حجز QR جاهز وتسجيل بيانات المستفيد",()->registerScreen());
+  action(root,"☷","قائمة المنتفعين","بحث ومتابعة جميع الحالات",()->peopleScreen());
+  io.execute(()->{try{JSONObject res=request("/rest/v1/iftar_people?select=meals_allocated,meals_delivered",null,"GET",true);JSONArray a=res.optJSONArray("_array");int al=0,de=0,n=a==null?0:a.length();for(int i=0;i<n;i++){al+=a.getJSONObject(i).optInt("meals_allocated");de+=a.getJSONObject(i).optInt("meals_delivered");}final String[] v={""+n,""+al,""+de,""+(al-de)};runOnUiThread(()->{for(int i=0;i<4;i++)values[i].setText(v[i]);});}catch(Exception e){runOnUiThread(()->message("تعذّر تحميل الإحصائيات: "+errorText(e)));}});
+ }
+ private void action(LinearLayout parent,String icon,String title,String desc,Runnable run){LinearLayout item=row();item.setPadding(dp(14),dp(14),dp(14),dp(14));item.setBackground(shape(Color.WHITE,18));add(parent,item,-1,-2,10);TextView ic=txt(icon,24,blue,true);ic.setGravity(Gravity.CENTER);ic.setBackground(shape(Color.rgb(235,244,251),15));item.addView(ic,new LinearLayout.LayoutParams(dp(50),dp(50)));LinearLayout labels=col();LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(12),0,0,0);item.addView(labels,lp);labels.addView(txt(title,15,ink,true));labels.addView(txt(desc,11,muted,false));item.setOnClickListener(v->run.run());}
+ private void scan(){IntentIntegrator in=new IntentIntegrator(this);in.setDesiredBarcodeFormats(IntentIntegrator.QR_CODE);in.setPrompt("وجّه الكاميرا نحو QR الخاص بالمستفيد");in.setBeepEnabled(true);in.setOrientationLocked(false);in.setCaptureActivity(CaptureActivity.class);in.initiateScan();}
+ @Override protected void onActivityResult(int req,int result,Intent data){IntentResult scan=IntentIntegrator.parseActivityResult(req,result,data);if(scan!=null){if(scan.getContents()!=null)findPerson(scan.getContents().trim());else message("تم إلغاء المسح.");return;}super.onActivityResult(req,result,data);}
+ private void findPerson(String payload){io.execute(()->{try{String q=URLEncoder.encode(payload,"UTF-8");JSONObject r=request("/rest/v1/iftar_people?select=*&qr_payload=eq."+q+"&limit=1",null,"GET",true);JSONArray a=r.optJSONArray("_array");if(a==null||a.length()==0)throw new Exception("رمز QR غير مسجّل.");currentPerson=a.getJSONObject(0);runOnUiThread(this::personScreen);}catch(Exception e){runOnUiThread(()->message(errorText(e)));}});}
+ private void personScreen(){
+  JSONObject p=currentPerson;base();header("بطاقة المنتفع");add(root,txt(p.optString("full_name"),23,ink,true),-1,-2,20);
+  int allocated=p.optInt("meals_allocated"),delivered=p.optInt("meals_delivered"),remaining=allocated-delivered;long last=0;try{last=java.time.Instant.parse(p.optString("last_delivery_at")).toEpochMilli();}catch(Exception ignored){}boolean blocked=last>0&&System.currentTimeMillis()-last<43200000L;
+  LinearLayout card=col();card.setPadding(dp(18),dp(18),dp(18),dp(18));card.setBackground(shape(blocked?Color.rgb(255,239,242):Color.rgb(232,248,242),20));add(root,card,-1,-2,12);
+  card.addView(txt("الهاتف: "+p.optString("phone","—"),14,ink,false));card.addView(txt("المنطقة: "+p.optString("zone","—"),14,ink,false));card.addView(txt("الوجبات المخصصة: "+allocated,14,ink,false));card.addView(txt("تم تسليم: "+delivered,14,ink,false));card.addView(txt("المتبقي: "+remaining,16,blue,true));
+  if(blocked){long hrs=(43200000L-(System.currentTimeMillis()-last)+3599999)/3600000;add(root,txt("ممنوع التسليم الآن · قاعدة 12 ساعة · باقي "+hrs+" ساعة",14,Color.rgb(190,36,64),true),-1,-2,14);}
+  EditText amount=input("عدد الوجبات",2);amount.setText(remaining>0?"1":"0");add(root,amount,-1,52,18);Button deliver=btn("تأكيد التسليم");add(root,deliver,-1,54,12);deliver.setEnabled(!blocked&&remaining>0);
+  deliver.setOnClickListener(v->{int n;try{n=Integer.parseInt(amount.getText().toString());}catch(Exception e){message("أدخل عددًا صحيحًا.");return;}if(n<1||n>remaining){message("العدد يتجاوز المتبقي.");return;}deliver.setEnabled(false);io.execute(()->{try{JSONObject body=new JSONObject().put("p_person_id",p.getString("id")).put("p_quantity",n);JSONObject res=post("/rest/v1/rpc/record_iftar_delivery",body,true);currentPerson=res;runOnUiThread(()->{message("تم تسجيل تسليم "+n+" وجبة بنجاح.");personScreen();});}catch(Exception e){runOnUiThread(()->{message(errorText(e));deliver.setEnabled(true);});}});});
+  Button back=btn("العودة إلى لوحة القيادة");add(root,back,-1,50,12);back.setOnClickListener(v->dashboard());
+ }
+ private void registerScreen(){
+  base();header("تسجيل منتفع جديد");EditText name=input("الاسم واللقب",1),phone=input("رقم الهاتف (اختياري)",3),meals=input("عدد الوجبات",2),zone=input("المنطقة / نقطة التوزيع",1);meals.setText("1");
+  add(root,txt("معلومات المستفيد",19,ink,true),-1,-2,20);add(root,name,-1,52,10);add(root,phone,-1,52,10);add(root,meals,-1,52,10);add(root,zone,-1,52,10);
+  Button save=btn("حفظ وتخصيص QR");add(root,save,-1,54,18);save.setOnClickListener(v->{if(name.getText().toString().trim().isEmpty()){message("الاسم إجباري.");return;}int qty;try{qty=Integer.parseInt(meals.getText().toString());}catch(Exception e){message("عدد الوجبات غير صحيح.");return;}if(qty<1){message("عدد الوجبات يجب أن يكون أكبر من صفر.");return;}save.setEnabled(false);io.execute(()->{try{JSONObject body=new JSONObject().put("p_full_name",name.getText().toString().trim()).put("p_phone",phone.getText().toString().trim().isEmpty()?JSONObject.NULL:phone.getText().toString().trim()).put("p_meals_allocated",qty).put("p_zone",zone.getText().toString().trim().isEmpty()?JSONObject.NULL:zone.getText().toString().trim());JSONObject res=post("/rest/v1/rpc/register_iftar_person",body,true);if(res.has("_array"))res=res.getJSONArray("_array").getJSONObject(0);currentPerson=res;runOnUiThread(()->qrScreen());}catch(Exception e){runOnUiThread(()->{message(errorText(e));save.setEnabled(true);});}});});
+  Button back=btn("رجوع");add(root,back,-1,48,12);back.setOnClickListener(v->dashboard());
+ }
+ private void qrScreen(){base();header("بطاقة QR");try{String payload=currentPerson.getString("qr_payload");TextView name=txt(currentPerson.optString("full_name"),21,ink,true);name.setGravity(Gravity.CENTER);add(root,name,-1,-2,18);ImageView image=new ImageView(this);image.setImageBitmap(qrBitmap(payload));image.setBackground(shape(Color.WHITE,18));image.setPadding(dp(12),dp(12),dp(12),dp(12));image.setAdjustViewBounds(true);add(root,image,-1,280,12);TextView code=txt("رقم البطاقة: "+payload,13,ink,true);code.setGravity(Gravity.CENTER);add(root,code,-1,-2,12);Button print=btn("طباعة البطاقة");add(root,print,-1,52,12);print.setOnClickListener(v->printQr(payload,currentPerson.optString("full_name")));}catch(Exception e){message("تعذّر إنشاء صورة QR: "+errorText(e));}Button back=btn("لوحة القيادة");add(root,back,-1,50,12);back.setOnClickListener(v->dashboard());}
+ private Bitmap qrBitmap(String payload)throws Exception{BitMatrix m=new QRCodeWriter().encode(payload,BarcodeFormat.QR_CODE,700,700);Bitmap b=Bitmap.createBitmap(700,700,Bitmap.Config.ARGB_8888);for(int x=0;x<700;x++)for(int y=0;y<700;y++)b.setPixel(x,y,m.get(x,y)?Color.BLACK:Color.WHITE);return b;}
+ private void printQr(String payload,String name){Bitmap b;try{b=qrBitmap(payload);}catch(Exception e){message("تعذّرت الطباعة.");return;}PrintManager pm=(PrintManager)getSystemService(PRINT_SERVICE);pm.print("QR-"+name,new PrintDocumentAdapter(){public void onLayout(android.print.PrintAttributes oldA,android.print.PrintAttributes newA,CancellationSignal s,LayoutResultCallback cb,Bundle extras){if(s.isCanceled())return;PrintDocumentInfo info=new PrintDocumentInfo.Builder("iftar-card.pdf").setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT).setPageCount(1).build();cb.onLayoutFinished(info,true);}public void onWrite(PageRange[] pages,android.os.ParcelFileDescriptor dest,CancellationSignal s,WriteResultCallback cb){try(java.io.FileOutputStream out=new java.io.FileOutputStream(dest.getFileDescriptor())){android.graphics.pdf.PdfDocument pdf=new android.graphics.pdf.PdfDocument();android.graphics.pdf.PdfDocument.Page page=pdf.startPage(new android.graphics.pdf.PdfDocument.PageInfo.Builder(595,842,1).create());Canvas c=page.getCanvas();Paint p=new Paint(3);p.setColor(navy);p.setTextSize(25);c.drawText("جمعية رواد الخير - إفطار صائم 15",60,90,p);p.setColor(Color.BLACK);p.setTextSize(22);c.drawText(name,60,140,p);Rect dst=new Rect(95,190,500,595);c.drawBitmap(b,null,dst,p);p.setTextSize(16);c.drawText(payload,60,650,p);pdf.finishPage(page);pdf.writeTo(out);pdf.close();cb.onWriteFinished(new PageRange[]{PageRange.ALL_PAGES});}catch(Exception e){cb.onWriteFailed(e.getMessage());}}},new PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).setResolution(new PrintAttributes.Resolution("iftar","Iftar",300,300)).setMinMargins(PrintAttributes.Margins.NO_MARGINS).build());}
+ private void peopleScreen(){base();header("قائمة المنتفعين");searchBox=input("بحث بالاسم أو الهاتف أو المنطقة",1);add(root,searchBox,-1,50,14);content=col();add(root,content,-1,-2,12);searchBox.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){renderPeople(s.toString());}public void afterTextChanged(Editable e){}});io.execute(()->{try{JSONObject res=request("/rest/v1/iftar_people?select=*&order=created_at.desc&limit=1000",null,"GET",true);people=res.optJSONArray("_array");if(people==null)people=new JSONArray();runOnUiThread(()->renderPeople(""));}catch(Exception e){runOnUiThread(()->message(errorText(e)));}});Button back=btn("لوحة القيادة");add(root,back,-1,50,16);back.setOnClickListener(v->dashboard());}
+ private void renderPeople(String q){if(content==null)return;content.removeAllViews();if(people==null)return;for(int i=0;i<people.length();i++){JSONObject p=people.optJSONObject(i);if(p==null)continue;String full=p.optString("full_name"),phone=p.optString("phone"),zone=p.optString("zone");String hay=(full+" "+phone+" "+zone+" "+p.optString("qr_payload")).toLowerCase(Locale.ROOT);if(!hay.contains(q.toLowerCase(Locale.ROOT)))continue;LinearLayout card=col();card.setPadding(dp(14),dp(14),dp(14),dp(14));card.setBackground(shape(Color.WHITE,16));add(content,card,-1,-2,8);card.addView(txt(full,16,ink,true));card.addView(txt("الهاتف: "+phone+"  ·  المنطقة: "+zone,12,muted,false));card.addView(txt("QR: "+p.optString("qr_payload"),11,blue,false));card.addView(txt("المسلّم "+p.optInt("meals_delivered")+" / "+p.optInt("meals_allocated")+" وجبة",13,ink,true));card.setOnClickListener(v->{currentPerson=p;personScreen();});}}
+ @Override protected void onDestroy(){super.onDestroy();io.shutdown();}
 }
