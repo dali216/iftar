@@ -45,7 +45,7 @@ public class MainActivity extends Activity {
  private void header(String subtitle){LinearLayout h=col();h.setPadding(dp(20),dp(20),dp(20),dp(20));h.setBackground(shape(navy,24));root.addView(h);TextView title=txt("إفطار صائم 15",23,Color.WHITE,true);h.addView(title);h.addView(txt("جمعية رواد الخير · "+subtitle,12,Color.rgb(205,225,242),false));}
  private void message(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
  private void loginScreen(){
-  base();LinearLayout c=col();c.setPadding(dp(24),dp(26),dp(24),dp(26));c.setBackground(shape(Color.WHITE,28));add(root,c,-1,-2,dp(70));
+  base();LinearLayout c=col();c.setPadding(dp(24),dp(26),dp(24),dp(26));c.setBackground(shape(Color.WHITE,28));add(root,c,-1,-2,70);
   TextView logo=txt("RK",22,Color.rgb(231,190,106),true);logo.setGravity(Gravity.CENTER);logo.setBackground(shape(navy,20));add(c,logo,60,60,0);
   add(c,txt("إفطار صائم 15",26,ink,true),-1,-2,22);c.addView(txt("فضاء فريق التوزيع · رواد الخير",13,muted,false));add(c,txt("تسجيل الدخول",20,ink,true),-1,-2,28);
   EditText email=input("البريد الإلكتروني",33),pass=input("كلمة المرور",129);add(c,email,-1,52,8);add(c,pass,-1,52,12);
@@ -82,7 +82,7 @@ public class MainActivity extends Activity {
  private void findPerson(String payload){io.execute(()->{try{String q=URLEncoder.encode(payload,"UTF-8");JSONObject r=request("/rest/v1/iftar_people?select=*&qr_payload=eq."+q+"&limit=1",null,"GET",true);JSONArray a=r.optJSONArray("_array");if(a==null||a.length()==0)throw new Exception("رمز QR غير مسجّل.");currentPerson=a.getJSONObject(0);runOnUiThread(this::personScreen);}catch(Exception e){runOnUiThread(()->message(errorText(e)));}});}
  private void personScreen(){
   JSONObject p=currentPerson;base();header("بطاقة المنتفع");add(root,txt(p.optString("full_name"),23,ink,true),-1,-2,20);
-  int allocated=p.optInt("meals_allocated"),delivered=p.optInt("meals_delivered"),remaining=allocated-delivered;long last=0;try{last=java.time.Instant.parse(p.optString("last_delivery_at")).toEpochMilli();}catch(Exception ignored){}boolean blocked=last>0&&System.currentTimeMillis()-last<43200000L;
+  int allocated=p.optInt("meals_allocated"),delivered=p.optInt("meals_delivered"),remaining=allocated-delivered;long last=0;try{String stamp=p.optString("last_delivery_at");java.text.SimpleDateFormat fmt=new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",java.util.Locale.US);fmt.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));last=fmt.parse(stamp).getTime();}catch(Exception ignored){try{String stamp=p.optString("last_delivery_at").replace("Z","");java.text.SimpleDateFormat fmt=new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",java.util.Locale.US);fmt.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));last=fmt.parse(stamp).getTime();}catch(Exception ignored2){}}boolean blocked=last>0&&System.currentTimeMillis()-last<43200000L;
   LinearLayout card=col();card.setPadding(dp(18),dp(18),dp(18),dp(18));card.setBackground(shape(blocked?Color.rgb(255,239,242):Color.rgb(232,248,242),20));add(root,card,-1,-2,12);
   card.addView(txt("الهاتف: "+p.optString("phone","—"),14,ink,false));card.addView(txt("المنطقة: "+p.optString("zone","—"),14,ink,false));card.addView(txt("الوجبات المخصصة: "+allocated,14,ink,false));card.addView(txt("تم تسليم: "+delivered,14,ink,false));card.addView(txt("المتبقي: "+remaining,16,blue,true));
   if(blocked){long hrs=(43200000L-(System.currentTimeMillis()-last)+3599999)/3600000;add(root,txt("ممنوع التسليم الآن · قاعدة 12 ساعة · باقي "+hrs+" ساعة",14,Color.rgb(190,36,64),true),-1,-2,14);}
