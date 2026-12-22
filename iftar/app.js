@@ -1,6 +1,7 @@
 /* Iftar Saem 15 — standalone application */
 const SUPABASE_URL="https://srfwrnqeywlpvraysedr.supabase.co";
 const SUPABASE_ANON_KEY="sb_publishable_k93k2yPmVMBUxRuyWRTDig_9VVPsdMM";
+if(!window.supabase?.createClient){console.error("Supabase SDK did not load");const form=document.getElementById("loginForm");if(form)form.addEventListener("submit",e=>e.preventDefault());const note=document.getElementById("loginMsg");if(note)note.textContent="تعذّر تحميل خدمة تسجيل الدخول. حدّث الصفحة أو جرّب بعد قليل.";throw new Error("Supabase SDK unavailable");}
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id);
 let scanner=null, scanning=false, busy=false, currentPayload=null, currentPerson=null, people=[], scannerMode="delivery";
@@ -75,9 +76,13 @@ function displayPerson(p){
  msg("deliverMsg",blocked?"التسليم موقوف مؤقتاً بسبب قاعدة 12 ساعة.":(remaining?"تأكد من العدد قبل تسجيل التسليم.":"تم تسليم كامل الوجبات لهذا المنتفع."),blocked?"err":"");
 }
 $("loginForm").addEventListener("submit",async e=>{
- e.preventDefault();$("loginBtn").disabled=true;msg("loginMsg","جاري تسجيل الدخول...");
- const {error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
- $("loginBtn").disabled=false;if(error){msg("loginMsg","تعذّر الدخول: "+error.message,"err");return;}await checkAdmin();
+ e.preventDefault();if(busy)return;busy=true;$("loginBtn").disabled=true;msg("loginMsg","جاري تسجيل الدخول...");
+ try{
+  const {error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
+  if(error){msg("loginMsg","تعذّر الدخول: "+error.message,"err");return;}
+  await checkAdmin();
+ }catch(err){console.error("Login error",err);msg("loginMsg","صار خطأ أثناء الدخول: "+(err?.message||"تحقق من الاتصال ثم أعد المحاولة."),"err");}
+ finally{$("loginBtn").disabled=false;busy=false;}
 });
 $("logoutBtn").onclick=async()=>{await stopCamera();await db.auth.signOut();show("appView",false);show("loginView");};
 $("registerForm").addEventListener("submit",async e=>{
