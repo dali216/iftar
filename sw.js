@@ -1,4 +1,4 @@
-const CACHE_NAME = "iftar-saem-v9";
+const CACHE_NAME = "iftar-saem-v10";
 const APP_SHELL = [
   "/iftar/",
   "/iftar/index.html",
