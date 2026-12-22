@@ -5,11 +5,15 @@ if(!window.supabase?.createClient){console.error("Supabase SDK did not load");co
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id);
 let scanner=null, scanning=false, busy=false, currentPayload=null, currentPerson=null, people=[], scannerMode="delivery";
+let authReady=false;
+db.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_OUT"){show("appView",false);show("loginView");}if(event==="TOKEN_REFRESHED"&&session){console.info("Session refreshed");}});
+
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function msg(id,text,type=""){const e=$(id);e.className="message "+type;e.textContent=text;}
 function show(id,on=true){$(id).classList.toggle("hidden",!on);}
 async function checkAdmin(){
  const {data:{session}}=await db.auth.getSession();
+ authReady=true;
  if(!session){show("loginView");show("appView",false);return;}
  const {data:staff,error}=await db.from("iftar_staff").select("role,active").eq("user_id",session.user.id).maybeSingle();
  if(error||!staff||!staff.active||!["admin","volunteer"].includes(staff.role)){await db.auth.signOut();show("loginView");msg("loginMsg","هذا الحساب غير مفعّل ضمن فريق التوزيع.","err");return;}
@@ -142,5 +146,7 @@ async function startCamera(){
 }
 $("startBtn").onclick=startCamera;
 async function stopCamera(){hideScanFeedback();if(scanner&&scanning){await scanner.stop();await scanner.clear();}scanning=false;$("startBtn").disabled=false;$("stopBtn").disabled=true;}
-$("stopBtn").onclick=stopCamera;$("printQrBtn").onclick=()=>{const qr=$("generatedQr").querySelector("canvas")||$("generatedQr").querySelector("img");if(!qr)return;const src=qr.tagName==="CANVAS"?qr.toDataURL("image/png"):qr.src;const w=window.open("","_blank");w.document.write('<html lang="ar"><head><title>QR المستفيد</title><style>body{font-family:Arial;text-align:center;padding:30px}img{width:300px;height:300px}h2{margin-bottom:8px}</style></head><body><h2>جمعية رواد الخير - إفطار صائم 15</h2><h3>'+esc($("generatedQrName").textContent)+'</h3><img src="'+src+'"><p><b>Carte: '+esc($("generatedQrCardNo").textContent)+'</b></p><p><b>Code: '+esc($("generatedQrCode").textContent)+'</b></p><p>جمعية رواد الخير</p></body></html>');w.document.close();w.onload=()=>w.print();};$("hidePersonBtn").onclick=()=>show("personPanel",false);$("refreshBtn").onclick=loadPeople;$("searchInput").addEventListener("input",render);$("openRegister").onclick=()=>{setScannerMode("add");};$("openDistribution").onclick=()=>{setScannerMode("delivery");startCamera();};$("backHomeBtn").onclick=async()=>{await stopCamera();show("scanWorkspace",false);show("actionHome",true);show("registerPanel",false);show("personPanel",false);currentPayload=null;currentPerson=null;};
+$("stopBtn").onclick=stopCamera;$("printQrBtn").onclick=()=>{const qr=$("generatedQr").querySelector("canvas")||$("generatedQr").querySelector("img");if(!qr)return;const src=qr.tagName==="CANVAS"?qr.toDataURL("image/png"):qr.src;const w=window.open("","_blank");w.document.write('<html lang="ar"><head><title>QR المستفيد</title><style>body{font-family:Arial;text-align:center;padding:30px}img{width:300px;height:300px}h2{margin-bottom:8px}</style></head><body><h2>جمعية رواد الخير - إفطار صائم 15</h2><h3>'+esc($("generatedQrName").textContent)+'</h3><img src="'+src+'"><p><b>Carte: '+esc($("generatedQrCardNo").textContent)+'</b></p><p><b>Code: '+esc($("generatedQrCode").textContent)+'</b></p><p>جمعية رواد الخير</p></body></html>');w.document.close();w.onload=()=>w.print();};$("hidePersonBtn").onclick=()=>show("personPanel",false);$("refreshBtn").onclick=loadPeople;$("searchInput").addEventListener("input",render);
+window.addEventListener("online",()=>{if(authReady)loadPeople();});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&authReady&&document.getElementById("appView")&&!document.getElementById("appView").classList.contains("hidden"))loadPeople();});$("openRegister").onclick=()=>{setScannerMode("add");};$("openDistribution").onclick=()=>{setScannerMode("delivery");startCamera();};$("backHomeBtn").onclick=async()=>{await stopCamera();show("scanWorkspace",false);show("actionHome",true);show("registerPanel",false);show("personPanel",false);currentPayload=null;currentPerson=null;};
 checkAdmin();
