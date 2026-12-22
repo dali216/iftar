@@ -12,11 +12,15 @@ function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&l
 function msg(id,text,type=""){const e=$(id);e.className="message "+type;e.textContent=text;}
 function show(id,on=true){$(id).classList.toggle("hidden",!on);}
 async function checkAdmin(){
- const {data:{session}}=await db.auth.getSession();
+ const {data:{session},error:sessionError}=await db.auth.getSession();
  authReady=true;
+ if(sessionError){console.error("Session read failed",sessionError);show("loginView");show("appView",false);msg("loginMsg","تعذّر استرجاع جلسة الدخول: "+sessionError.message,"err");return;}
  if(!session){show("loginView");show("appView",false);return;}
+ // Keep the authenticated session if the staff lookup fails; only deny access after a confirmed missing/inactive staff record.
  const {data:staff,error}=await db.from("iftar_staff").select("role,active").eq("user_id",session.user.id).maybeSingle();
- if(error||!staff||!staff.active||!["admin","volunteer"].includes(staff.role)){await db.auth.signOut();show("loginView");msg("loginMsg","هذا الحساب غير مفعّل ضمن فريق التوزيع.","err");return;}
+ if(error){console.error("Staff lookup failed",error);show("loginView");show("appView",false);msg("loginMsg","الدخول صحيح، لكن تعذّر التثبت من صلاحيات الفريق: "+error.message,"err");return;}
+ if(!staff){show("loginView");show("appView",false);msg("loginMsg","تم تسجيل الدخول، لكن الحساب غير مضاف في جدول iftar_staff. يلزم تفعيل الحساب من Supabase.","err");return;}
+ if(!staff.active||!["admin","volunteer"].includes(staff.role)){show("loginView");show("appView",false);msg("loginMsg","الحساب موجود في فريق التوزيع لكنه غير مفعّل أو دوره غير صالح. راجع active و role في iftar_staff.","err");return;}
  show("loginView",false);show("appView");await loadPeople();
 }
 async function loadPeople(){
