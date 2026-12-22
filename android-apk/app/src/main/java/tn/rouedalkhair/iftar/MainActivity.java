@@ -4,6 +4,11 @@ import android.app.Activity;
 import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.content.*;
+import android.net.Uri;
+import android.app.DownloadManager;
+import android.os.Build;
+import android.provider.Settings;
+import androidx.core.content.FileProvider;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
 import android.print.*;
@@ -34,6 +39,7 @@ public class MainActivity extends Activity {
  private LinearLayout root,content; private EditText searchBox; private TextView statusView;
  private final int navy=Color.rgb(7,29,56),blue=Color.rgb(24,83,130),ink=Color.rgb(16,43,73),muted=Color.rgb(125,147,168);
  private JSONObject currentPerson; private JSONArray people=new JSONArray(); private String pendingQr="";
+ private long updateDownloadId=-1; private BroadcastReceiver updateReceiver;
 
  @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(navy);getWindow().setNavigationBarColor(navy);prefs=getSharedPreferences(PREF,MODE_PRIVATE);token=prefs.getString("token","");refreshToken=prefs.getString("refresh","");uid=prefs.getString("uid","");if(!token.isEmpty())verifyStaff();else loginScreen();}
  private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+.5f);}
@@ -67,12 +73,13 @@ public class MainActivity extends Activity {
  private void refreshSession()throws Exception{JSONObject o=post("/auth/v1/token?grant_type=refresh_token",new JSONObject().put("refresh_token",refreshToken),false);saveSession(o);}
  private String parseError(String raw){try{JSONObject o=new JSONObject(raw);return o.optString("message",o.optString("msg",o.optString("details",raw)));}catch(Exception e){return raw;}}
  private String errorText(Exception e){return e.getMessage()==null?"حدث خطأ غير متوقع":e.getMessage();}
- private void verifyStaff(){io.execute(()->{try{JSONObject res=request("/rest/v1/iftar_staff?select=role,active&user_id=eq."+uid+"&limit=1",null,"GET",true);JSONArray a=res.optJSONArray("_array");if(a==null||a.length()==0||!a.getJSONObject(0).optBoolean("active"))throw new Exception("هذا الحساب غير مفعّل ضمن فريق التوزيع.");String role=a.getJSONObject(0).optString("role");if(!role.equals("admin")&&!role.equals("volunteer"))throw new Exception("صلاحيات الحساب غير كافية.");runOnUiThread(this::dashboard);}catch(Exception e){runOnUiThread(()->{prefs.edit().clear().apply();token="";refreshToken="";uid="";loginScreen();message(errorText(e));});}});}
+ private void verifyStaff(){io.execute(()->{try{JSONObject res=request("/rest/v1/iftar_staff?select=role,active&user_id=eq."+uid+"&limit=1",null,"GET",true);JSONArray a=res.optJSONArray("_array");if(a==null||a.length()==0||!a.getJSONObject(0).optBoolean("active"))throw new Exception("هذا الحساب غير مفعّل ضمن فريق التوزيع.");String role=a.getJSONObject(0).optString("role");if(!role.equals("admin")&&!role.equals("volunteer"))throw new Exception("صلاحيات الحساب غير كافية.");runOnUiThread(()->{dashboard();checkForUpdate(false);});}catch(Exception e){runOnUiThread(()->{prefs.edit().clear().apply();token="";refreshToken="";uid="";loginScreen();message(errorText(e));});}});}
  private void dashboard(){
   base();header("لوحة القيادة");LinearLayout top=row();Button out=btn("خروج");add(root,out,-2,46,12);out.setOnClickListener(v->{prefs.edit().clear().apply();token="";refreshToken="";uid="";loginScreen();});
   add(root,txt("نظرة عامة",22,ink,true),-1,-2,24);
   LinearLayout stats=row();add(root,stats,-1,-2,12);String[] names={"المنتفعون","المخصص","المسلّم","المتبقي"};TextView[] values=new TextView[4];
   for(int i=0;i<4;i++){LinearLayout box=col();box.setPadding(dp(8),dp(14),dp(8),dp(14));box.setGravity(Gravity.CENTER);box.setBackground(shape(Color.WHITE,18));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(3),0,dp(3),0);stats.addView(box,lp);values[i]=txt("—",23,blue,true);values[i].setGravity(Gravity.CENTER);box.addView(values[i]);TextView lab=txt(names[i],10,muted,true);lab.setGravity(Gravity.CENTER);box.addView(lab);}
+  Button update=btn("التحقق من وجود تحديث");add(root,update,-1,50,12);update.setOnClickListener(v->checkForUpdate(true));
   add(root,txt("الخدمات",19,ink,true),-1,-2,24);
   action(root,"▦","مسح QR للتوزيع","قراءة البطاقة وتأكيد تسليم الوجبات",()->scan());
   action(root,"＋","تسجيل منتفع جديد","حجز QR جاهز وتسجيل بيانات المستفيد",()->registerScreen());
@@ -83,6 +90,43 @@ public class MainActivity extends Activity {
  private void scan(){IntentIntegrator in=new IntentIntegrator(this);in.setDesiredBarcodeFormats(IntentIntegrator.QR_CODE);in.setPrompt("وجّه الكاميرا نحو QR الخاص بالمستفيد");in.setBeepEnabled(true);in.setOrientationLocked(false);in.setCaptureActivity(CaptureActivity.class);in.initiateScan();}
  @Override protected void onActivityResult(int req,int result,Intent data){IntentResult scan=IntentIntegrator.parseActivityResult(req,result,data);if(scan!=null){if(scan.getContents()!=null)findPerson(scan.getContents().trim());else message("تم إلغاء المسح.");return;}super.onActivityResult(req,result,data);}
  private void findPerson(String payload){io.execute(()->{try{String q=URLEncoder.encode(payload,"UTF-8");JSONObject r=request("/rest/v1/iftar_people?select=*&qr_payload=eq."+q+"&limit=1",null,"GET",true);JSONArray a=r.optJSONArray("_array");if(a==null||a.length()==0)throw new Exception("رمز QR غير مسجّل.");currentPerson=a.getJSONObject(0);runOnUiThread(this::personScreen);}catch(Exception e){runOnUiThread(()->message(errorText(e)));}});}
+ 
+ private void checkForUpdate(boolean showCurrent){
+  io.execute(()->{try{
+   Request req=new Request.Builder().url("https://api.github.com/repos/dali216/iftar/releases/latest").header("Accept","application/vnd.github+json").build();
+   try(Response response=client.newCall(req).execute()){
+    if(!response.isSuccessful())throw new Exception("تعذّر التحقق من التحديثات.");
+    JSONObject release=new JSONObject(response.body().string());String tag=release.optString("tag_name","");JSONArray assets=release.optJSONArray("assets");String apk="";
+    if(assets!=null)for(int i=0;i<assets.length();i++){JSONObject a=assets.getJSONObject(i);if(a.optString("name").endsWith(".apk")){apk=a.optString("browser_download_url");break;}}
+    if(apk.isEmpty())throw new Exception("لا توجد نسخة APK منشورة بعد.");
+    int latest=0;try{latest=Integer.parseInt(tag.replaceAll("[^0-9].*$",""));}catch(Exception ignored){}
+    int installed=getPackageManager().getPackageInfo(getPackageName(),0).versionCode;
+    if(latest>installed){String url=apk;runOnUiThread(()->new android.app.AlertDialog.Builder(this).setTitle("تحديث جديد متوفر").setMessage("الإصدار "+tag+" جاهز. تحب تحدّث التطبيق توا؟").setNegativeButton("لاحقًا",null).setPositiveButton("تحديث", (d,w)->downloadUpdate(url)).show());}
+    else if(showCurrent)runOnUiThread(()->message("التطبيق محدّث، ما فماش نسخة أحدث."));
+   }
+  }catch(Exception e){if(showCurrent)runOnUiThread(()->message("تعذّر التحقق: "+errorText(e)));}});
+ }
+ private void downloadUpdate(String url){
+  try{
+   DownloadManager dm=(DownloadManager)getSystemService(DOWNLOAD_SERVICE);
+   DownloadManager.Request req=new DownloadManager.Request(Uri.parse(url)).setTitle("تحديث إفطار صائم 15").setDescription("جاري تحميل التحديث").setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED).setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS,"iftar-saem-update.apk");
+   updateDownloadId=dm.enqueue(req);
+   if(updateReceiver!=null)try{unregisterReceiver(updateReceiver);}catch(Exception ignored){}
+   updateReceiver=new BroadcastReceiver(){@Override public void onReceive(Context context,Intent intent){long id=intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID,-1);if(id!=updateDownloadId)return;try{unregisterReceiver(this);}catch(Exception ignored){}Uri uri=dm.getUriForDownloadedFile(id);if(uri==null){message("فشل تحميل التحديث.");return;}installUpdate(uri);}};
+   IntentFilter filter=new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
+   if(Build.VERSION.SDK_INT>=33)registerReceiver(updateReceiver,filter,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(updateReceiver,filter);
+   message("بدأ تحميل التحديث. سيظهر إشعار عند اكتماله.");
+  }catch(Exception e){message("تعذّر تحميل التحديث: "+errorText(e));}
+ }
+ private void installUpdate(Uri uri){
+  try{
+   if(Build.VERSION.SDK_INT>=26&&!getPackageManager().canRequestPackageInstalls()){
+    Intent settings=new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName()));startActivity(settings);message("اسمح للتطبيق بتثبيت التحديث، ثم افتح ملف التحديث من التنزيلات.");return;
+   }
+   Intent install=new Intent(Intent.ACTION_VIEW);install.setDataAndType(uri,"application/vnd.android.package-archive");install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_ACTIVITY_NEW_TASK);startActivity(install);
+  }catch(Exception e){message("افتح ملف iftar-saem-update.apk من مجلد Downloads لإكمال التحديث.");}
+ }
+
  private void personScreen(){
   JSONObject p=currentPerson;base();header("بطاقة المنتفع");add(root,txt(p.optString("full_name"),23,ink,true),-1,-2,20);
   int allocated=p.optInt("meals_allocated"),delivered=p.optInt("meals_delivered"),remaining=allocated-delivered;long last=0;try{String stamp=p.optString("last_delivery_at");java.text.SimpleDateFormat fmt=new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",java.util.Locale.US);fmt.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));last=fmt.parse(stamp).getTime();}catch(Exception ignored){try{String stamp=p.optString("last_delivery_at").replace("Z","");java.text.SimpleDateFormat fmt=new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",java.util.Locale.US);fmt.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));last=fmt.parse(stamp).getTime();}catch(Exception ignored2){}}boolean blocked=last>0&&System.currentTimeMillis()-last<43200000L;
