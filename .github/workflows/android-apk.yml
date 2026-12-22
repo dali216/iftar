@@ -45,6 +45,7 @@ jobs:
         with:
           tag_name: v${{ steps.version.outputs.name }}
           name: Iftar Saem ${{ steps.version.outputs.name }}
+          body: "versionCode=${{ steps.version.outputs.code }}"
           make_latest: true
           files: android-apk/app/build/outputs/apk/release/app-release.apk
           fail_on_unmatched_files: true
