@@ -1,158 +1,27 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>إفطار صائم - رواد الخير</title>
-<meta name="claude:search" content="Iftar meal distribution app in Tunisian Arabic: register beneficiaries by scanning QR cards, hand out meals in stages, and follow totals on a dashboard.">
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b4b39"><link rel="manifest" href="/iftar/manifest.webmanifest"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="icon" href="/iftar/icons/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/iftar/icons/icon.svg"><title>إفطار صائم 15 | رواد الخير</title>
 <style>
-:root{color-scheme:light;--bg:#f5f6fa;--card:#fff;--ink:#171d31;--mute:#8790a4;--accent:#5146d8;--accent2:#16a6a0;--ok:#129879;--no:#d94f68;--line:#e9ebf2;--shadow:0 10px 30px rgba(24,32,60,.055)}
-*{box-sizing:border-box}html{scroll-behavior:smooth}
-body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:15px/1.6 Inter,system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;-webkit-font-smoothing:antialiased}
-main{max-width:1180px;margin:auto;padding:26px 28px 110px}
-.h{position:relative;display:flex;align-items:center;gap:15px;overflow:hidden;background:linear-gradient(115deg,#171d38 0%,#343b78 62%,#147e82 120%);color:#fff;border-radius:23px;padding:21px 25px;margin-bottom:25px;font-size:23px;font-weight:800;letter-spacing:-.5px;box-shadow:0 16px 35px #252c5c20}
-.h:before{content:"";width:48px;height:48px;flex:0 0 48px;border-radius:16px;background:#ffffff18;border:1px solid #ffffff25;box-shadow:inset 0 1px #ffffff30}
-.h:after{content:"";position:absolute;width:190px;height:190px;border:1px solid #ffffff20;border-radius:50%;left:-45px;top:-115px;box-shadow:0 0 0 25px #ffffff08,0 0 0 52px #ffffff06}
-.h small{display:inline-block;margin-top:2px;font-size:12px;font-weight:500;color:#dce5ff!important}
-.c{position:relative;background:var(--card);border:1px solid var(--line);border-radius:19px;padding:20px;margin:14px 0;box-shadow:var(--shadow);transition:transform .2s ease,box-shadow .2s ease}
-.c:hover{box-shadow:0 14px 36px rgba(24,32,60,.075)}
-input,select,button{font:inherit;padding:12px 14px;border-radius:12px;border:1px solid #e2e5ee;background:#fff;color:var(--ink);box-sizing:border-box;outline:none;transition:border-color .18s ease,box-shadow .18s ease,transform .18s ease}
-input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 4px #5146d814}
-.c input,.c select,.w{width:100%;margin:6px 0}
-button{font-weight:650;cursor:pointer}button:hover{transform:translateY(-1px);box-shadow:0 7px 16px #1f294b12}button:active{transform:translateY(0)}button:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
-.p{background:linear-gradient(120deg,#5146d8,#655be5);color:#fff;border:0;box-shadow:0 7px 17px #5146d82a}
-.g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.g .c{margin:0;background:linear-gradient(145deg,#fff,#fbfbff);padding:19px}.g b{display:block;font-size:34px;line-height:1.2;margin-top:9px;color:var(--accent);font-weight:800;letter-spacing:-1px}
-small{color:var(--mute)}h2,h3{letter-spacing:-.4px}
-#msg{position:sticky;top:8px;z-index:5}#msg div{padding:13px 16px;border-radius:13px;color:#fff;margin:8px 0;box-shadow:0 8px 20px #17203320}
-#rd{overflow:hidden;border-radius:17px}#rd video{border-radius:17px}
-nav{position:fixed;z-index:10;right:24px;top:50%;transform:translateY(-50%);width:208px;display:flex;flex-direction:column;gap:7px;background:rgba(255,255,255,.94);backdrop-filter:blur(18px);border:1px solid var(--line);padding:12px;border-radius:20px;box-shadow:0 16px 45px #20274612}
-nav button{width:100%;text-align:right;border:0;background:transparent;color:#707a91;padding:13px 15px;font-size:14px;border-radius:12px}
-nav button:before{display:inline-block;width:24px;margin-left:9px;color:currentColor;font-size:16px;text-align:center;vertical-align:middle}
-nav button:nth-child(1):before{content:"▦"}nav button:nth-child(2):before{content:"♙"}nav button:nth-child(3):before{content:"▤"}nav button:nth-child(4):before{content:"⚙"}
-nav button.p{background:#f0efff;color:var(--accent);box-shadow:none}
-details summary{cursor:pointer;font-weight:750;color:var(--accent)}
-#app{min-height:260px}#app>small{display:block;margin:12px 4px;text-align:center}
-@media(min-width:900px){main{padding-right:260px;max-width:1400px}.h{margin-bottom:28px}}
-@media(max-width:899px){main{padding:18px 16px 105px}nav{top:auto;right:50%;bottom:0;transform:translateX(50%);width:min(720px,calc(100% - 18px));flex-direction:row;justify-content:space-around;gap:5px;border-radius:19px 19px 0 0;padding:8px 9px calc(8px + env(safe-area-inset-bottom))}nav button{flex:1;min-width:0;text-align:center;padding:10px 4px;font-size:12px}nav button:before{display:block;margin:0 auto 2px;font-size:17px}}
-@media(max-width:480px){main{padding:12px 11px 100px}.h{padding:17px 18px;border-radius:18px;font-size:20px}.h:before{width:42px;height:42px;flex-basis:42px;border-radius:13px}.c{padding:15px;border-radius:16px}.g{gap:9px}.g .c{padding:15px 12px}.g b{font-size:29px}nav button{font-size:10px}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
-/* Refined visual layer: same screens and workflow */
-:root{--bg:#f4f6fb;--card:#fff;--ink:#182238;--mute:#7d879b;--accent:#5146d8;--accent2:#168f91;--ok:#13866f;--no:#d94f68;--line:#e7eaf2;--shadow:0 12px 34px rgba(25,35,65,.065)}
-body{background:radial-gradient(ellipse at 8% 0%,#e9edff 0,transparent 34%),radial-gradient(ellipse at 100% 60%,#e8f7f5 0,transparent 28%),var(--bg)}
-main{max-width:1320px;padding-top:30px}
-.h{min-height:112px;padding:24px 28px;border:1px solid #ffffff24;background:linear-gradient(112deg,#171d3b 0%,#303d78 58%,#167f83 120%);border-radius:25px;box-shadow:0 18px 42px rgba(34,44,91,.16)}
-.h:before{content:"";position:absolute;right:25px;top:50%;transform:translateY(-50%);width:54px;height:54px;border-radius:18px;background:linear-gradient(145deg,#ffffff2b,#ffffff0a);border:1px solid #ffffff3d;box-shadow:inset 0 1px 0 #ffffff55}
-.h:after{left:-55px;top:-130px}
-.h .brand-mark{position:absolute;right:41px;top:50%;transform:translateY(-50%);width:23px;height:23px;color:#fff}
-.h .brand-copy{padding-right:76px;display:block}
-.h .brand-copy small{font-size:12px;color:#d9e6f5!important}
-.c{border-radius:20px;border-color:#e8ebf3;padding:22px;box-shadow:0 9px 28px rgba(25,35,65,.045)}
-.c:hover{transform:translateY(-1px);box-shadow:0 15px 34px rgba(25,35,65,.075)}
-input,select,button{min-height:44px;border-radius:13px;border-color:#e1e5ef}
-input,select{background:#fbfcff}
-input:focus,select:focus{background:#fff;box-shadow:0 0 0 4px #5146d812}
-button{display:inline-flex;align-items:center;justify-content:center;gap:9px}
-button .ico{width:18px;height:18px;flex:0 0 18px}
-.p{background:linear-gradient(115deg,#5146d8,#7065e9);box-shadow:0 8px 19px #5146d82b}
-.p:hover{box-shadow:0 11px 23px #5146d83a}
-.g .c{border:1px solid #e9ebf5;background:linear-gradient(145deg,#fff,#f9faff)}
-.g .c b{color:#5146d8}
-nav{right:22px;width:196px;padding:11px;border-radius:22px;box-shadow:0 18px 48px rgba(24,34,65,.12);border-color:#e8ebf3}
-nav button{min-height:48px;gap:11px;text-align:right;font-weight:650;color:#6e7890}
-nav button:before{display:inline-block;width:24px;margin-left:9px;color:currentColor;font-size:18px;text-align:center;vertical-align:middle}
-nav button .ico{width:19px;height:19px;color:currentColor}
-nav button.p{background:linear-gradient(110deg,#f0efff,#f6f5ff);color:#5146d8}
-#rd{background:#f8f9fd;border:1px dashed #dce1ee}
-#msg div{border-radius:14px}
-details summary{padding:4px 0}
-@media(min-width:900px){main{padding-right:250px;max-width:1440px}.h{margin-bottom:25px}}
-@media(max-width:899px){nav{right:50%;width:min(720px,calc(100% - 18px))}}
-@media(max-width:480px){.h{min-height:96px;padding:17px 15px}.h:before{right:16px;width:46px;height:46px}.h .brand-copy{padding-right:61px}.h .brand-mark{right:28px;width:20px;height:20px}.c{padding:16px}.g .c{padding:15px 12px}}
-
-/* UI refresh v2 — high-contrast navigation, clearer actions and polished cards */
-:root{--bg:#f3f5fb;--accent:#5146d8;--accent2:#119b98;--line:#e5e8f2;--shadow:0 14px 38px rgba(29,37,78,.075)}
-body{background:linear-gradient(135deg,#eef1ff 0%,#f7f8fc 48%,#eaf7f5 100%)}
-main{max-width:1450px}
-.h{min-height:132px;border-radius:28px;padding:28px 30px;background:linear-gradient(115deg,#171d3b 0%,#3d3b91 52%,#078b88 115%);box-shadow:0 22px 55px rgba(36,39,105,.2)}
-.h:before{width:62px;height:62px;border-radius:20px;background:linear-gradient(145deg,#ffffff35,#ffffff0c);border:1px solid #ffffff55}
-.h .brand-copy{padding-right:88px;font-size:26px;line-height:1.45}
-.h .brand-copy small{font-size:13px;letter-spacing:.2px}
-.c{border:1px solid #e5e8f2;border-radius:24px;padding:25px;box-shadow:0 12px 32px rgba(31,39,78,.065)}
-.c:hover{transform:translateY(-3px);box-shadow:0 20px 42px rgba(31,39,78,.11)}
-.g{gap:18px}.g .c{border-radius:22px;padding:23px;background:linear-gradient(145deg,#fff 0%,#f7f8ff 100%)}
-.g b{font-size:39px;color:#5146d8}
-nav{width:218px;right:24px;padding:13px;border-radius:24px;background:rgba(255,255,255,.96);border:1px solid #e3e7f2;box-shadow:0 20px 55px rgba(25,33,72,.15)}
-nav button{display:flex;align-items:center;gap:12px;min-height:54px;padding:12px 15px;border-radius:15px;font-size:14px;font-weight:750;color:#68738e;transition:all .2s ease}
-nav button:before{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;margin:0;border-radius:11px;background:#f0f1fa;color:#5146d8;font-size:18px}
-nav button:nth-child(1):before{content:"⌗"}
-nav button:nth-child(2):before{content:"♙"}
-nav button:nth-child(3):before{content:"▥"}
-nav button:nth-child(4):before{content:"⚙"}
-nav button:hover{background:#f5f5ff;color:#4035bd;transform:translateX(-2px);box-shadow:none}
-nav button.p{background:linear-gradient(100deg,#5146d8,#7569ee);color:white;box-shadow:0 9px 22px #5146d83a}
-nav button.p:before{background:#ffffff20;color:white}
-button{min-height:46px;border-radius:14px;font-weight:750}
-input,select{min-height:48px;border-radius:14px}
-.p{background:linear-gradient(110deg,#5146d8,#7569ee);box-shadow:0 9px 20px #5146d833}
-#msg div{padding:15px 18px;border-radius:16px}
-details{border:1px solid #e8eaf3;border-radius:16px;padding:13px 16px;background:#fbfbff}
-details summary{font-size:15px}
-@media(max-width:899px){.h{min-height:110px;padding:20px 18px}.h .brand-copy{font-size:21px;padding-right:68px}nav{width:min(720px,calc(100% - 14px));padding:8px 7px}nav button{min-height:56px;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:6px 3px;font-size:11px}nav button:before{width:27px;height:27px;flex-basis:27px;border-radius:9px;font-size:15px}}
-@media(max-width:480px){.h{min-height:100px}.c{padding:17px;border-radius:19px}.g{gap:10px}.g .c{padding:17px 13px}.g b{font-size:31px}nav button{font-size:10px}}
-
-</style></head><body><main><div class="h"><svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 14.5 9.5 21.2 12 14.5 14.5 12 21.2 9.5 14.5 2.8 12 9.5 9.5 12 2.8Z"/></svg><span class="brand-copy">إفطار صائم<br><small>جمعية روّاد الخير · منصة إدارة التوزيع</small></span></div><div id="msg"></div><div id="app">استنى شوية…</div></main>
-<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script>
-const URL_='https://XXXX.supabase.co', KEY='ANON_PUBLIC_KEY'; // حط معلومات Supabase متاعك
-const DEMO=KEY==='ANON_PUBLIC_KEY', sb=DEMO?null:supabase.createClient(URL_,KEY);
-const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Tunis'}).format(new Date());
-let me,tab='scan',day=today(),B=[],D=[],Z=[],U=[],cur=null,cam=null;
-let mem={zones:['رجال','نساء','محلي','حي شاكر','SDF','المدينة','الزهراء'].map(name=>({name})),ben:[{code:'RK-001-AAAAAA',name:'عائلة تجريبية',phone:'',zone:'محلي',meals:5}],dist:[]};
-function say(t,bad){$('msg').innerHTML=`<div style="background:var(--${bad?'no':'ok'})">${esc(t)}</div>`;setTimeout(()=>$('msg').innerHTML='',4000)}
-async function all(t,f){let o=[],i=0;for(;;){let q=sb.from(t).select();if(f)q=q.eq('day',f);const{data,error}=await q.order(t==='if_ben'?'code':t==='if_zones'?'name':'id').range(i,i+999);if(error)throw error;o.push(...data);if(data.length<1000)return o;i+=1000}}
-async function load(){try{
- if(DEMO){me={role:'admin'};B=mem.ben;Z=mem.zones;D=mem.dist.filter(d=>d.day===day);return draw()}
- const{data:{session}}=await sb.auth.getSession();if(!session)return login();
- U=await all('if_staff');me=U.find(u=>u.id===session.user.id);
- if(!me||me.role==='pending')return $('app').innerHTML='<div class="c">حسابك يستنى في موافقة الأدمين.<button class="w" onclick="sb.auth.signOut().then(load)">اخرج</button></div>';
- [B,Z,D]=await Promise.all([all('if_ben'),all('if_zones'),all('if_dist',day)]);draw()}catch(e){say('مشكل: '+e.message,1)}}
-function login(){$('app').innerHTML=`<div class="c"><input id="nm" placeholder="الاسم (للتسجيل الجديد)"><input id="em" type="email" placeholder="الإيميل"><input id="pw" type="password" placeholder="كلمة السر"><button class="w p" onclick="auth(0)">ادخل</button><button class="w" onclick="auth(1)">حساب جديد</button></div>`}
-async function auth(n){const c={email:$('em').value,password:$('pw').value};const{error}=n?await sb.auth.signUp({...c,options:{data:{name:$('nm').value}}}):await sb.auth.signInWithPassword(c);error?say(error.message,1):load()}
-async function write(q,ok){const{error}=await q;if(error)say(error.message,1);else say(ok);await load()}
-async function stop(){if(cam){const c=cam;cam=null;try{await c.stop();c.clear()}catch(e){}}}
-async function scan(){await stop();try{cam=new Html5Qrcode('rd');await cam.start({facingMode:'environment'},{fps:10,qrbox:220},async t=>{if(!cam)return;await stop();found(t)})}catch(e){cam=null;say('الكاميرا ما تحلّتش. اكتب رقم الكارت.',1)}}
-function found(t){t=String(t).trim().toUpperCase();if(/^\d{1,3}$/.test(t))t='RK-'+t.padStart(3,'0');
- const b=B.find(b=>b.code===t||b.code.startsWith(t+'-'));
- if(!b&&!/^RK-\d{3}-[0-9A-F]{6}$/.test(t))return say('كارت موش مسجّل: لازم تعمل Scan للـ QR',1);
- cur=b?b.code:t;tab='scan';draw()}
-const given=c=>D.filter(d=>d.code===c).reduce((a,d)=>a+d.qty,0);
-function form(b,code){return`<input id="n" placeholder="الاسم واللقب" value="${esc(b?.name)}"><input id="t" type="tel" placeholder="التليفون (اختياري)" value="${esc(b?.phone)}"><select id="z">${Z.map(z=>`<option ${b?.zone===z.name?'selected':''}>${esc(z.name)}</option>`).join('')}</select><input id="m" type="number" min="1" max="100" placeholder="عدد الوجبات في النهار" value="${b?.meals||''}"><button class="w p" onclick="save('${code}',${!b})">سجّل</button>`}
-function save(code,isNew){const r={code,name:$('n').value.trim(),phone:$('t').value.trim(),zone:$('z').value,meals:+$('m').value};
- if(!r.name||!Number.isInteger(r.meals)||r.meals<1||r.meals>100)return say('عمّر الاسم وعدد الوجبات (1 حتى 100)',1);
- if(DEMO){const b=B.find(b=>b.code===code);b?Object.assign(b,r):B.push(r);say('تسجّل');return draw()}
- write(isNew?sb.from('if_ben').insert(r):sb.from('if_ben').update(r).eq('code',code),'تسجّل')}
-async function give(){const q=+$('q').value,b=B.find(b=>b.code===cur);
- if(!Number.isInteger(q)||q<1||q>b.meals-given(cur))return say('الكمية أكثر من الباقي ولا غالطة',1);
- $('gv').disabled=true;
- if(DEMO){mem.dist.push({code:cur,day:today(),qty:q});say('تسلّمت '+q);return load()}
- day=today();await write(sb.rpc('if_give',{p_code:cur,p_qty:q}),'تسلّمت '+q)}
-function card(){const b=B.find(b=>b.code===cur);if(!b)return`<div class="c"><b>كارت جديد ${cur.slice(0,6)}</b>${form(null,cur)}</div>`;
- const left=b.meals-given(cur);
- return`<div class="c"><h2>${esc(b.name)}</h2><small>${cur.slice(0,6)}، ${esc(b.zone)}</small><p>المخصّص ${b.meals}، تسلّم ${given(cur)}، <b>الباقي ${left}</b></p>${left>0?`<input id="q" type="number" min="1" max="${left}" value="${left}"><button id="gv" class="w p" onclick="give()">سلّم الوجبات</button>`:'<b>✅ خذا حصّتو الكل اليوم</b>'}</div>${me.role==='admin'?`<details class="c"><summary>بدّل المعلومات</summary>${form(b,cur)}</details>`:''}`}
-function list(q=''){return B.filter(b=>(b.name+b.phone+b.zone+b.code.slice(0,6)).toLowerCase().includes(q.toLowerCase())).map(b=>`<div class="c" onclick="found('${b.code}')"><b>${esc(b.name)}</b><br><small>${b.code.slice(0,6)}، ${esc(b.zone)} ${esc(b.phone)}</small><br>${given(b.code)} / ${b.meals} وجبات</div>`).join('')}
-async function xls(){const f=$('f1').value,t=$('f2').value;if(!f||!t||f>t)return say('ثبّت في التواريخ',1);
- let L=[];if(DEMO)L=mem.dist.filter(d=>d.day>=f&&d.day<=t);else for(let i=0;;i+=1000){const{data,error}=await sb.from('if_dist').select().gte('day',f).lte('day',t).order('id').range(i,i+999);if(error)return say(error.message,1);L.push(...data);if(data.length<1000)break}
- const ben=c=>B.find(b=>b.code===c)||{},days=[...new Set(L.map(d=>d.day))].sort(),sum=l=>l.reduce((a,d)=>a+d.qty,0);
- const wb=XLSX.utils.book_new(),add=(n,r)=>{const s=XLSX.utils.aoa_to_sheet(r);s['!cols']=r[0].map(()=>({wch:18}));XLSX.utils.book_append_sheet(wb,s,n)};
- add('المستفيدين',[['الكارت','الاسم','التليفون','المنطقة','الحصّة في النهار',...days,'المجموع'],...B.map(b=>{const l=L.filter(d=>d.code===b.code);return[b.code.slice(0,6),b.name,b.phone,b.zone,b.meals,...days.map(x=>sum(l.filter(d=>d.day===x))),sum(l)]})]);
- add('المناطق',[['المنطقة','المستفيدين','وجبات توزّعت'],...Z.map(z=>[z.name,B.filter(b=>b.zone===z.name).length,sum(L.filter(d=>ben(d.code).zone===z.name))])]);
- add('التوزيع',[['اليوم','الوقت','الكارت','الاسم','الكمية'],...L.map(d=>[d.day,d.at?new Date(d.at).toLocaleTimeString('fr-TN',{timeZone:'Africa/Tunis'}):'',d.code.slice(0,6),ben(d.code).name,d.qty])]);
- wb.Workbook={Views:[{RTL:true}]};XLSX.writeFile(wb,'iftar_'+f+'_'+t+'.xlsx')}
-function dash(){const sum=(l,k)=>l.reduce((a,x)=>a+x[k],0),all_=sum(B,'meals'),g=sum(D,'qty');
- return`<input class="w" type="date" value="${day}" onchange="day=this.value||today();load()"><div class="g">${[['المستفيدين',B.length],['المخصّصة',all_],['توزّعت',g],['الباقي',all_-g]].map(([l,v])=>`<div class="c">${l}<b>${v}</b></div>`).join('')}</div>${Z.map(z=>{const l=B.filter(b=>b.zone===z.name);return`<div class="c">${esc(z.name)}: ${l.reduce((a,b)=>a+given(b.code),0)} / ${sum(l,'meals')}</div>`}).join('')}<div class="c"><label>من<input id="f1" type="date" value="${day}"></label><label>حتى<input id="f2" type="date" value="${day}"></label><button class="w p" onclick="xls()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-left:7px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></svg>نزّل Excel</button></div>`}
-function team(){return`<div class="c"><input id="nz" placeholder="منطقة جديدة"><button class="w" onclick="addZone()">زيد المنطقة</button></div>${U.map(u=>`<div class="c">${esc(u.name)}<select onchange="write(sb.from('if_staff').update({role:this.value}).eq('id','${u.id}'),'تبدّل')" ${u.id===me.id?'disabled':''}>${['pending','volunteer','admin'].map(r=>`<option ${u.role===r?'selected':''}>${r}</option>`).join('')}</select></div>`).join('')}${DEMO?'':'<button class="w" onclick="sb.auth.signOut().then(load)">اخرج</button>'}`}
-function addZone(){const name=$('nz').value.trim();if(!name)return;if(DEMO){Z.push({name});return draw()}write(sb.from('if_zones').insert({name}),'تزادت')}
-function draw(){stop();if(me.role!=='admin')tab='scan';if(tab!=='scan')cur=null;
- $('app').innerHTML=(tab==='scan'?`<div id="rd"></div><button class="w p" style="margin-top:10px" onclick="scan()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-left:7px"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 7h4v4H7zM15 7h2v2h-2zM15 15h2v2h-2zM7 15h2v2H7z"/></svg>Scan QR</button><div style="display:flex;gap:6px"><input class="w" id="mc" placeholder="ولا اكتب رقم الكارت (مثلا 1)"><button onclick="found($('mc').value)">لوّج</button></div>${DEMO?`<button class="w" onclick="found('RK-002-BBBBBB')">تجربة: كارت جديد</button><small>نسخة تجربة: المعلومات ما تتسجّلش.</small>`:''}${cur?card():''}`:tab==='ben'?`<input class="w" placeholder="لوّج بالاسم، التليفون، المنطقة" oninput="$('ls').innerHTML=list(this.value)"><div id="ls">${list()}</div>`:tab==='dash'?dash():team())
- +(me.role==='admin'?`<nav>${[['scan','Scan'],['ben','المستفيدين'],['dash','الإحصائيات'],['team','الإدارة']].map(([k,l])=>`<button class="${tab===k?'p':''}" onclick="tab='${k}';cur=null;draw()">${l}</button>`).join('')}</nav>`:'')}
-load();
-</script></body></html>
+:root{--g:#5146d8;--gold:#19a6a0;--bg:#f3f5fb;--ink:#182238;--muted:#7d879b;--line:#e5e8f2}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 8% 0%,#e9edff 0,transparent 35%),radial-gradient(ellipse at 100% 60%,#e8f7f5 0,transparent 30%),var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
+button,input{font:inherit}button{cursor:pointer;border:0;border-radius:14px;padding:12px 17px;background:linear-gradient(110deg,#5146d8,#7569ee);color:#fff;font-weight:750;box-shadow:0 8px 20px #5146d82b;transition:.18s}button:hover{transform:translateY(-2px);box-shadow:0 12px 24px #5146d83a}button:disabled{opacity:.48;cursor:not-allowed;transform:none}.secondary{background:#f0efff;color:#5146d8;box-shadow:none}.danger{background:#fff0f1;color:#bd3554;box-shadow:none}
+.wrap{max-width:1400px;margin:auto;padding:28px 28px 70px}.head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:23px;padding:25px 28px;border-radius:26px;color:#fff;background:linear-gradient(115deg,#171d3b 0%,#403b91 55%,#078b88 120%);box-shadow:0 20px 48px #282a7028}.brand{display:flex;align-items:center;gap:14px}.mark{width:54px;height:54px;border-radius:18px;background:#ffffff20;border:1px solid #ffffff3d;color:#fff;display:grid;place-items:center;font-weight:900;box-shadow:inset 0 1px #ffffff55}.brand h1{font-size:24px;margin:0;color:#fff;letter-spacing:-.5px}.brand p{margin:4px 0;color:#dce4ff;font-size:12px}.card{background:#fff;border:1px solid var(--line);border-radius:21px;padding:22px;margin-bottom:16px;box-shadow:0 12px 32px rgba(31,39,78,.06)}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.stat{background:linear-gradient(145deg,#fff,#f8f8ff)}.stat small{color:var(--muted)}.stat strong{display:block;font-size:34px;color:#5146d8;margin-top:8px}.section-title{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.section-title h2{font-size:19px;margin:0;color:#252b49}.muted{color:var(--muted);font-size:13px;line-height:1.7}.action-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px}.action-tile{min-height:175px;background:linear-gradient(145deg,#fff,#f8f8ff);color:#5146d8;border:1px solid #e2e3f4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;box-shadow:none}.action-tile:hover{border-color:#aaa4f1;background:#f8f7ff}.action-icon{width:60px;height:60px;border-radius:19px;background:linear-gradient(145deg,#eceaff,#e4f8f6);display:grid;place-items:center;font-size:30px;color:#5146d8}.action-tile small{font-weight:400;color:var(--muted)}.scanner-layout{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}#reader{width:100%;max-width:480px;margin:12px auto}#reader video{border-radius:15px}.buttons{display:flex;gap:8px;flex-wrap:wrap}label{display:block;font-weight:750;font-size:13px;margin:0 0 7px}.field{margin:12px 0}input{width:100%;padding:13px 14px;border:1px solid #dfe3ef;border-radius:13px;background:#fbfcff;outline:none;min-height:47px}input:focus{border-color:#655be5;box-shadow:0 0 0 4px #5146d812}.message{min-height:24px;margin-top:10px;font-weight:700;font-size:13px}.ok{color:#087b67}.err{color:#c23855}.warning{background:#f7f7ff;border:1px solid #dcdcf5;padding:13px;border-radius:13px;overflow-wrap:anywhere;font-size:12px;direction:ltr;text-align:left}.hidden{display:none!important}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:700px}th,td{padding:13px;text-align:right;border-bottom:1px solid #edf0f6;font-size:13px}th{color:var(--muted);font-size:12px}.pill{display:inline-block;padding:5px 10px;border-radius:20px;background:#fff3d8;color:#8b5a00;font-size:11px}.pill.done{background:#e2f7f0;color:#087b67}.login{max-width:460px;margin:8vh auto}.login h2{color:#5146d8}.login input{margin-top:6px}.record{background:#f8f9ff;border:1px solid var(--line);border-radius:15px;padding:15px}.record p{margin:6px 0}.record strong{color:#5146d8}.delivery-red{background:#fff0f1;border:2px solid #dc526b;color:#9e2440}.delivery-red strong{color:#9e2440}.delivery-green{background:#eaf8f3;border:2px solid #1aa17d;color:#126a54}.delivery-green strong{color:#126a54}.footer{text-align:center;color:var(--muted);font-size:11px;padding:20px}
+@media(max-width:760px){.action-grid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}.scanner-layout{grid-template-columns:1fr}.brand h1{font-size:20px}.card{padding:16px}.wrap{padding:14px 12px 50px}.head{padding:19px 16px;border-radius:20px}.brand{gap:10px}.mark{width:46px;height:46px;border-radius:15px}.brand h1{font-size:18px}.stat strong{font-size:29px}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body><main class="wrap">
+<section id="loginView" class="card login"><div class="brand"><div class="mark">RK</div><div><h1>إفطار صائم 15</h1><p>جمعية رواد الخير</p></div></div><h2>تسجيل الدخول</h2><p class="muted">ادخل بحساب الإدارة المصرّح به في موقع الجمعية.</p>
+<form id="loginForm"><div class="field"><label>البريد الإلكتروني</label><input id="email" type="email" required autocomplete="username"></div><div class="field"><label>كلمة المرور</label><input id="password" type="password" required autocomplete="current-password"></div><button id="loginBtn" type="submit">دخول إلى النظام</button></form><div id="loginMsg" class="message"></div></section>
+<div id="appView" class="hidden"><header class="head"><div class="brand"><div class="mark">RK</div><div><h1>إفطار صائم 15</h1><p>إدارة التسجيل وتوزيع الوجبات · رواد الخير</p></div></div><div class="buttons"><button id="refreshBtn" class="secondary">تحديث البيانات</button><button id="logoutBtn" class="danger">خروج</button></div></header>
+<section class="stats"><div class="card stat"><small>المنتفعون</small><strong id="sPeople">0</strong></div><div class="card stat"><small>الوجبات المخصصة</small><strong id="sAllocated">0</strong></div><div class="card stat"><small>الوجبات المسلّمة</small><strong id="sDelivered">0</strong></div><div class="card stat"><small>الوجبات المتبقية</small><strong id="sRemaining">0</strong></div></section>
+<section id="actionHome" class="card"><div class="section-title"><h2>الخدمات</h2><span class="muted">اختار العملية</span></div><div class="action-grid"><button id="openRegister" class="action-tile" type="button"><span class="action-icon">＋</span><b>تسجيل مستفيد جديد</b><small>أدخل المعلومات وسيتم إنشاء QR خاص بالمستفيد</small></button><button id="openDistribution" class="action-tile" type="button"><span class="action-icon">▦</span><b>Scan للتوزيع</b><small>امسح QR الذي أنشأه التطبيق لتأكيد الوجبة</small></button></div></section>
+<section id="scanWorkspace" class="card hidden"><div class="section-title"><h2 id="workspaceTitle">Scan QR</h2><button id="backHomeBtn" class="secondary" type="button">رجوع</button></div><p class="muted" id="modeHint"></p><div class="scanner-layout"><div id="scannerColumn"><div id="reader"></div><div class="buttons"><button id="startBtn" type="button">تشغيل الكاميرا</button><button id="stopBtn" class="secondary" type="button" disabled>إيقاف الكاميرا</button></div><div id="scanMsg" class="message"></div></div><div><div id="payloadBox" class="warning hidden"><b>QR الممسوح</b><div id="payloadText"></div></div>
+<section id="registerPanel" class="hidden"><h3>معلومات المستفيد الجديد</h3><p class="muted">أدخل معلومات المستفيد. بعد الحفظ ينشئ التطبيق QR خاصًا به ويمكنك طباعته مباشرة.</p><form id="registerForm"><div class="field"><label>الاسم واللقب</label><input id="personName" maxlength="140" required></div><div class="field"><label>رقم الهاتف (اختياري)</label><input id="personPhone" type="tel" maxlength="30"></div><div class="field"><label>عدد الوجبات المخصصة</label><input id="personMeals" type="number" min="1" max="5000" value="1" required></div><div class="field"><label>المنطقة / نقطة التوزيع</label><input id="personZone" maxlength="100" placeholder="مقرين الرياض، مركز..."></div><button id="savePersonBtn" type="submit">حفظ المستفيد</button></form><div id="registerMsg" class="message"></div><div id="generatedQrCard" class="record hidden" style="margin-top:14px;text-align:center"><h3>QR الخاص بالمستفيد</h3><div id="generatedQr" style="display:flex;justify-content:center;background:#fff;padding:12px"></div><p id="generatedQrName"></p><p><strong>رقم البطاقة:</strong> <code id="generatedQrCardNo"></code></p><p><strong>كود QR:</strong> <code id="generatedQrCode" style="direction:ltr;display:inline-block"></code></p><p class="muted">اطبع هذه البطاقة واحتفظ بها مع المستفيد.</p><button id="printQrBtn" type="button">طباعة QR</button></div></section>
+<section id="personPanel" class="hidden"><h3>بطاقة المستفيد</h3><div id="deliveryStatus" class="record"></div><div id="personInfo" class="record"></div><div class="field"><label>عدد الوجبات في هذه العملية</label><input id="deliverAmount" type="number" min="1" value="1"></div><div class="buttons"><button id="deliverBtn" type="button">تأكيد التسليم</button><button id="hidePersonBtn" class="secondary" type="button">إغلاق البطاقة</button></div><div id="deliverMsg" class="message"></div></section></div></div></section>
+<section class="card"><div class="section-title"><div><h2>سجل المنتفعين</h2><p class="muted">تتحدث القائمة بعد كل تسجيل أو عملية تسليم.</p></div><input id="searchInput" placeholder="بحث بالاسم أو الهاتف أو المنطقة" style="max-width:300px"></div><div class="table-wrap"><table><thead><tr><th>الاسم واللقب</th><th>كود QR</th><th>الهاتف</th><th>المنطقة</th><th>المخصص</th><th>المسلّم</th><th>الحالة</th></tr></thead><tbody id="peopleTable"><tr><td colspan="7">جاري التحميل...</td></tr></tbody></table></div><div id="tableMsg" class="message"></div></section></div>
+<div class="footer">جمعية رواد الخير · إفطار صائم 15</div></main><script src="app.js"></script><script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("/iftar/sw.js").catch(err=>console.warn("SW registration failed",err)));}</script></body></html>
