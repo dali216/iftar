@@ -27,6 +27,17 @@ function render(){
  const list=people.filter(p=>[p.full_name,p.qr_payload,p.phone,p.zone].join(" ").toLowerCase().includes(q));
  $("peopleTable").innerHTML=list.map(p=>{const done=Number(p.meals_delivered)>=Number(p.meals_allocated);return '<tr><td><b>'+esc(p.full_name)+'</b></td><td><code>'+esc(p.qr_payload)+'</code></td><td>'+esc(p.phone||"—")+'</td><td>'+esc(p.zone||"—")+'</td><td>'+p.meals_allocated+'</td><td>'+p.meals_delivered+'</td><td><span class="pill '+(done?"done":"")+'">'+(done?"اكتمل التسليم":(p.meals_delivered?"تسليم جزئي":"في الانتظار"))+'</span></td></tr>';}).join("")||'<tr><td colspan="7">لا توجد نتائج.</td></tr>';
 }
+let scanFeedbackTimer=null;
+function scanFeedback(success=false){
+ const overlay=$("scanFeedback");if(!overlay)return;
+ clearTimeout(scanFeedbackTimer);
+ overlay.classList.toggle("success",success);overlay.classList.add("active");
+ $("scanFeedbackIcon").textContent=success?"✓":"⌗";
+ $("scanFeedbackTitle").textContent=success?"تمت قراءة الرمز بنجاح":"جاري قراءة QR";
+ $("scanFeedbackSub").textContent=success?"تم التعرّف على البطاقة":"وجّه الكاميرا نحو الرمز";
+ if(success)scanFeedbackTimer=setTimeout(()=>overlay.classList.remove("active","success"),1050);
+}
+function hideScanFeedback(){clearTimeout(scanFeedbackTimer);$("scanFeedback")?.classList.remove("active","success");}
 function scanned(payload){
  currentPayload=payload;currentPerson=null;$("payloadText").textContent=payload;show("payloadBox");show("personPanel",false);show("registerPanel",false);
 }
@@ -46,7 +57,7 @@ async function handleScan(decoded){
   if(scannerMode!=="delivery")return;
   const payload=String(decoded||"").trim();
   if(!payload){msg("scanMsg","الرمز غير صالح.","err");return;}
-  scanned(payload);msg("scanMsg","تمت قراءة الرمز، جاري البحث...");
+  scanFeedback(true);scanned(payload);msg("scanMsg","تمت قراءة الرمز، جاري البحث...");
   const {data,error}=await db.from("iftar_people").select("*").eq("qr_payload",payload).maybeSingle();
   if(error){msg("scanMsg","خطأ في البحث: "+error.message,"err");return;}
   if(data){
@@ -124,12 +135,12 @@ $("deliverBtn").onclick=async()=>{
  msg("deliverMsg","تم تسجيل تسليم "+amount+" وجبة بنجاح.","ok");
 };
 async function startCamera(){
- if(scanning)return;
+ if(scanning)return;scanFeedback(false);
  if(!window.Html5Qrcode){msg("scanMsg","مكتبة قراءة QR لم تتحمّل. حدّث الصفحة أو تحقق من الإنترنت.","err");return;}
  try{scanner=new Html5Qrcode("reader");await scanner.start({facingMode:"environment"},{fps:10,qrbox:{width:245,height:245}},handleScan,()=>{});scanning=true;$("startBtn").disabled=true;$("stopBtn").disabled=false;msg("scanMsg","الكاميرا جاهزة. وجّهها نحو QR.");}
- catch(e){msg("scanMsg","تعذّر تشغيل الكاميرا: "+(e.message||e)+". اسمح باستعمال الكاميرا.","err");}
+ catch(e){hideScanFeedback();msg("scanMsg","تعذّر تشغيل الكاميرا: "+(e.message||e)+". اسمح باستعمال الكاميرا.","err");}
 }
 $("startBtn").onclick=startCamera;
-async function stopCamera(){if(scanner&&scanning){await scanner.stop();await scanner.clear();}scanning=false;$("startBtn").disabled=false;$("stopBtn").disabled=true;}
+async function stopCamera(){hideScanFeedback();if(scanner&&scanning){await scanner.stop();await scanner.clear();}scanning=false;$("startBtn").disabled=false;$("stopBtn").disabled=true;}
 $("stopBtn").onclick=stopCamera;$("printQrBtn").onclick=()=>{const qr=$("generatedQr").querySelector("canvas")||$("generatedQr").querySelector("img");if(!qr)return;const src=qr.tagName==="CANVAS"?qr.toDataURL("image/png"):qr.src;const w=window.open("","_blank");w.document.write('<html lang="ar"><head><title>QR المستفيد</title><style>body{font-family:Arial;text-align:center;padding:30px}img{width:300px;height:300px}h2{margin-bottom:8px}</style></head><body><h2>جمعية رواد الخير - إفطار صائم 15</h2><h3>'+esc($("generatedQrName").textContent)+'</h3><img src="'+src+'"><p><b>Carte: '+esc($("generatedQrCardNo").textContent)+'</b></p><p><b>Code: '+esc($("generatedQrCode").textContent)+'</b></p><p>جمعية رواد الخير</p></body></html>');w.document.close();w.onload=()=>w.print();};$("hidePersonBtn").onclick=()=>show("personPanel",false);$("refreshBtn").onclick=loadPeople;$("searchInput").addEventListener("input",render);$("openRegister").onclick=()=>{setScannerMode("add");};$("openDistribution").onclick=()=>{setScannerMode("delivery");startCamera();};$("backHomeBtn").onclick=async()=>{await stopCamera();show("scanWorkspace",false);show("actionHome",true);show("registerPanel",false);show("personPanel",false);currentPayload=null;currentPerson=null;};
 checkAdmin();
