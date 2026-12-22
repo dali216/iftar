@@ -2,6 +2,7 @@ package tn.rouedalkhair.iftar;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.os.CancellationSignal;
 import android.content.*;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
@@ -10,7 +11,9 @@ import android.view.*;
 import android.widget.*;
 import android.text.*;
 import android.util.TypedValue;
-import com.journeyapps.barcodescanner.*;
+import com.journeyapps.barcodescanner.CaptureActivity;
+import com.google.zxing.integration.android.IntentIntegrator;
+import com.google.zxing.integration.android.IntentResult;
 import com.google.zxing.*;
 import com.google.zxing.common.BitMatrix;
 import com.google.zxing.qrcode.QRCodeWriter;
