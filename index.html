@@ -64,6 +64,38 @@ details summary{padding:4px 0}
 @media(min-width:900px){main{padding-right:250px;max-width:1440px}.h{margin-bottom:25px}}
 @media(max-width:899px){nav{right:50%;width:min(720px,calc(100% - 18px))}}
 @media(max-width:480px){.h{min-height:96px;padding:17px 15px}.h:before{right:16px;width:46px;height:46px}.h .brand-copy{padding-right:61px}.h .brand-mark{right:28px;width:20px;height:20px}.c{padding:16px}.g .c{padding:15px 12px}}
+
+/* UI refresh v2 — high-contrast navigation, clearer actions and polished cards */
+:root{--bg:#f3f5fb;--accent:#5146d8;--accent2:#119b98;--line:#e5e8f2;--shadow:0 14px 38px rgba(29,37,78,.075)}
+body{background:linear-gradient(135deg,#eef1ff 0%,#f7f8fc 48%,#eaf7f5 100%)}
+main{max-width:1450px}
+.h{min-height:132px;border-radius:28px;padding:28px 30px;background:linear-gradient(115deg,#171d3b 0%,#3d3b91 52%,#078b88 115%);box-shadow:0 22px 55px rgba(36,39,105,.2)}
+.h:before{width:62px;height:62px;border-radius:20px;background:linear-gradient(145deg,#ffffff35,#ffffff0c);border:1px solid #ffffff55}
+.h .brand-copy{padding-right:88px;font-size:26px;line-height:1.45}
+.h .brand-copy small{font-size:13px;letter-spacing:.2px}
+.c{border:1px solid #e5e8f2;border-radius:24px;padding:25px;box-shadow:0 12px 32px rgba(31,39,78,.065)}
+.c:hover{transform:translateY(-3px);box-shadow:0 20px 42px rgba(31,39,78,.11)}
+.g{gap:18px}.g .c{border-radius:22px;padding:23px;background:linear-gradient(145deg,#fff 0%,#f7f8ff 100%)}
+.g b{font-size:39px;color:#5146d8}
+nav{width:218px;right:24px;padding:13px;border-radius:24px;background:rgba(255,255,255,.96);border:1px solid #e3e7f2;box-shadow:0 20px 55px rgba(25,33,72,.15)}
+nav button{display:flex;align-items:center;gap:12px;min-height:54px;padding:12px 15px;border-radius:15px;font-size:14px;font-weight:750;color:#68738e;transition:all .2s ease}
+nav button:before{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;margin:0;border-radius:11px;background:#f0f1fa;color:#5146d8;font-size:18px}
+nav button:nth-child(1):before{content:"⌗"}
+nav button:nth-child(2):before{content:"♙"}
+nav button:nth-child(3):before{content:"▥"}
+nav button:nth-child(4):before{content:"⚙"}
+nav button:hover{background:#f5f5ff;color:#4035bd;transform:translateX(-2px);box-shadow:none}
+nav button.p{background:linear-gradient(100deg,#5146d8,#7569ee);color:white;box-shadow:0 9px 22px #5146d83a}
+nav button.p:before{background:#ffffff20;color:white}
+button{min-height:46px;border-radius:14px;font-weight:750}
+input,select{min-height:48px;border-radius:14px}
+.p{background:linear-gradient(110deg,#5146d8,#7569ee);box-shadow:0 9px 20px #5146d833}
+#msg div{padding:15px 18px;border-radius:16px}
+details{border:1px solid #e8eaf3;border-radius:16px;padding:13px 16px;background:#fbfbff}
+details summary{font-size:15px}
+@media(max-width:899px){.h{min-height:110px;padding:20px 18px}.h .brand-copy{font-size:21px;padding-right:68px}nav{width:min(720px,calc(100% - 14px));padding:8px 7px}nav button{min-height:56px;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:6px 3px;font-size:11px}nav button:before{width:27px;height:27px;flex-basis:27px;border-radius:9px;font-size:15px}}
+@media(max-width:480px){.h{min-height:100px}.c{padding:17px;border-radius:19px}.g{gap:10px}.g .c{padding:17px 13px}.g b{font-size:31px}nav button{font-size:10px}}
+
 </style></head><body><main><div class="h"><svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 14.5 9.5 21.2 12 14.5 14.5 12 21.2 9.5 14.5 2.8 12 9.5 9.5 12 2.8Z"/></svg><span class="brand-copy">إفطار صائم<br><small>جمعية روّاد الخير · منصة إدارة التوزيع</small></span></div><div id="msg"></div><div id="app">استنى شوية…</div></main>
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
