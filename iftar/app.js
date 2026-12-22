@@ -27,7 +27,7 @@ function render(){
  const list=people.filter(p=>[p.full_name,p.qr_payload,p.phone,p.zone].join(" ").toLowerCase().includes(q));
  $("peopleTable").innerHTML=list.map(p=>{const done=Number(p.meals_delivered)>=Number(p.meals_allocated);return '<tr><td><b>'+esc(p.full_name)+'</b></td><td><code>'+esc(p.qr_payload)+'</code></td><td>'+esc(p.phone||"—")+'</td><td>'+esc(p.zone||"—")+'</td><td>'+p.meals_allocated+'</td><td>'+p.meals_delivered+'</td><td><span class="pill '+(done?"done":"")+'">'+(done?"اكتمل التسليم":(p.meals_delivered?"تسليم جزئي":"في الانتظار"))+'</span></td></tr>';}).join("")||'<tr><td colspan="7">لا توجد نتائج.</td></tr>';
 }
-let scanFeedbackTimer=null;
+let scanFeedbackTimer=null, scanAudioContext=null;\nfunction unlockScanAudio(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!scanAudioContext)scanAudioContext=new AC();if(scanAudioContext.state==="suspended")scanAudioContext.resume();}catch(e){console.warn("Scan audio unavailable",e);}}\nfunction playScanTone(){try{if(!scanAudioContext)return;const now=scanAudioContext.currentTime;[880,1175].forEach((freq,i)=>{const osc=scanAudioContext.createOscillator(),gain=scanAudioContext.createGain();osc.type="sine";osc.frequency.value=freq;gain.gain.setValueAtTime(0.0001,now+i*.13);gain.gain.exponentialRampToValueAtTime(.72,now+i*.13+.018);gain.gain.exponentialRampToValueAtTime(.0001,now+i*.13+.20);osc.connect(gain);gain.connect(scanAudioContext.destination);osc.start(now+i*.13);osc.stop(now+i*.13+.22);});}catch(e){console.warn("Scan tone failed",e);}}
 function scanFeedback(success=false){
  const overlay=$("scanFeedback");if(!overlay)return;
  clearTimeout(scanFeedbackTimer);
@@ -57,7 +57,7 @@ async function handleScan(decoded){
   if(scannerMode!=="delivery")return;
   const payload=String(decoded||"").trim();
   if(!payload){msg("scanMsg","الرمز غير صالح.","err");return;}
-  scanFeedback(true);scanned(payload);msg("scanMsg","تمت قراءة الرمز، جاري البحث...");
+  scanFeedback(true);playScanTone();scanned(payload);msg("scanMsg","تمت قراءة الرمز، جاري البحث...");
   const {data,error}=await db.from("iftar_people").select("*").eq("qr_payload",payload).maybeSingle();
   if(error){msg("scanMsg","خطأ في البحث: "+error.message,"err");return;}
   if(data){
@@ -135,7 +135,7 @@ $("deliverBtn").onclick=async()=>{
  msg("deliverMsg","تم تسجيل تسليم "+amount+" وجبة بنجاح.","ok");
 };
 async function startCamera(){
- if(scanning)return;scanFeedback(false);
+ if(scanning)return;unlockScanAudio();scanFeedback(false);
  if(!window.Html5Qrcode){msg("scanMsg","مكتبة قراءة QR لم تتحمّل. حدّث الصفحة أو تحقق من الإنترنت.","err");return;}
  try{scanner=new Html5Qrcode("reader");await scanner.start({facingMode:"environment"},{fps:10,qrbox:{width:245,height:245}},handleScan,()=>{});scanning=true;$("startBtn").disabled=true;$("stopBtn").disabled=false;msg("scanMsg","الكاميرا جاهزة. وجّهها نحو QR.");}
  catch(e){hideScanFeedback();msg("scanMsg","تعذّر تشغيل الكاميرا: "+(e.message||e)+". اسمح باستعمال الكاميرا.","err");}
