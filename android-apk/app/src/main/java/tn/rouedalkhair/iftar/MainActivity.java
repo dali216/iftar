@@ -99,7 +99,7 @@ public class MainActivity extends Activity {
     JSONObject release=new JSONObject(response.body().string());String tag=release.optString("tag_name","");JSONArray assets=release.optJSONArray("assets");String apk="";
     if(assets!=null)for(int i=0;i<assets.length();i++){JSONObject a=assets.getJSONObject(i);if(a.optString("name").endsWith(".apk")){apk=a.optString("browser_download_url");break;}}
     if(apk.isEmpty())throw new Exception("لا توجد نسخة APK منشورة بعد.");
-    int latest=0;try{java.util.regex.Matcher versionMatcher=java.util.regex.Pattern.compile("versionCode\\\\s*=\\\\s*(\\\\d+)").matcher(release.optString("body",""));if(versionMatcher.find())latest=Integer.parseInt(versionMatcher.group(1));}catch(Exception ignored){}
+    int latest=0;try{java.util.regex.Matcher versionMatcher=java.util.regex.Pattern.compile("versionCode\\s*=\\s*(\\d+)").matcher(release.optString("body",""));if(versionMatcher.find())latest=Integer.parseInt(versionMatcher.group(1));}catch(Exception ignored){}
     int installed=getPackageManager().getPackageInfo(getPackageName(),0).versionCode;
     if(latest>installed){String url=apk;runOnUiThread(()->new android.app.AlertDialog.Builder(this).setTitle("تحديث جديد متوفر").setMessage("الإصدار "+tag+" جاهز. تحب تحدّث التطبيق توا؟").setNegativeButton("لاحقًا",null).setPositiveButton("تحديث", (d,w)->downloadUpdate(url)).show());}
     else if(showCurrent)runOnUiThread(()->message("التطبيق محدّث، ما فماش نسخة أحدث."));
