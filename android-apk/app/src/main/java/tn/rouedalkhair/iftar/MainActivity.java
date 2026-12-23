@@ -84,8 +84,45 @@ public class MainActivity extends Activity {
   action(root,"▦","مسح QR للتوزيع","قراءة البطاقة وتأكيد تسليم الوجبات",()->scan());
   action(root,"＋","تسجيل منتفع جديد","حجز QR جاهز وتسجيل بيانات المستفيد",()->registerScreen());
   action(root,"☷","قائمة المنتفعين","بحث ومتابعة جميع الحالات",()->peopleScreen());
+  action(root,"⌖","ابدأ مشاركة موقعي","تحديث GPS في الخلفية أثناء مهمة التوزيع",()->requestLocationPermissionAndStart());
+  action(root,"■","أوقف مشاركة موقعي","إيقاف التتبع وإزالة الإشعار الدائم",()->stopLocationSharing());
   io.execute(()->{try{JSONObject res=request("/rest/v1/iftar_people?select=meals_allocated,meals_delivered",null,"GET",true);JSONArray a=res.optJSONArray("_array");int al=0,de=0,n=a==null?0:a.length();for(int i=0;i<n;i++){al+=a.getJSONObject(i).optInt("meals_allocated");de+=a.getJSONObject(i).optInt("meals_delivered");}final String[] v={""+n,""+al,""+de,""+(al-de)};runOnUiThread(()->{for(int i=0;i<4;i++)values[i].setText(v[i]);});}catch(Exception e){runOnUiThread(()->message("تعذّر تحميل الإحصائيات: "+errorText(e)));}});
  }
+
+ private static final int LOCATION_PERMISSION_REQUEST = 505;
+ private void requestLocationPermissionAndStart() {
+  if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+   requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION}, LOCATION_PERMISSION_REQUEST);
+   return;
+  }
+  startLocationSharing();
+ }
+ @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+  super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+  if (requestCode == LOCATION_PERMISSION_REQUEST) {
+   boolean granted = false;
+   for (int result : grantResults) if (result == android.content.pm.PackageManager.PERMISSION_GRANTED) granted = true;
+   if (granted) startLocationSharing(); else message("يلزم السماح بالموقع باش تظهر إحداثياتك على خريطة الإدارة.");
+  }
+ }
+ private void startLocationSharing() {
+  try {
+   Intent service = new Intent(this, VolunteerLocationService.class);
+   service.setAction(VolunteerLocationService.ACTION_START);
+   service.putExtra(VolunteerLocationService.EXTRA_TOKEN, token);
+   service.putExtra(VolunteerLocationService.EXTRA_MEMBER_ID, uid);
+   service.putExtra(VolunteerLocationService.EXTRA_API_KEY, API_KEY);
+   if (Build.VERSION.SDK_INT >= 26) startForegroundService(service); else startService(service);
+   message("بدأت مشاركة الموقع. تنجم توقفها من لوحة القيادة.");
+  } catch (Exception e) { message("تعذّر تشغيل مشاركة الموقع: " + errorText(e)); }
+ }
+ private void stopLocationSharing() {
+  Intent service = new Intent(this, VolunteerLocationService.class);
+  service.setAction(VolunteerLocationService.ACTION_STOP);
+  startService(service);
+  message("تم طلب إيقاف مشاركة الموقع.");
+ }
+
  private void action(LinearLayout parent,String icon,String title,String desc,Runnable run){LinearLayout item=row();item.setPadding(dp(14),dp(14),dp(14),dp(14));item.setBackground(shape(Color.WHITE,18));add(parent,item,-1,-2,10);TextView ic=txt(icon,24,blue,true);ic.setGravity(Gravity.CENTER);ic.setBackground(shape(Color.rgb(235,244,251),15));item.addView(ic,new LinearLayout.LayoutParams(dp(50),dp(50)));LinearLayout labels=col();LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(12),0,0,0);item.addView(labels,lp);labels.addView(txt(title,15,ink,true));labels.addView(txt(desc,11,muted,false));item.setOnClickListener(v->run.run());}
  private void scan(){IntentIntegrator in=new IntentIntegrator(this);in.setDesiredBarcodeFormats(IntentIntegrator.QR_CODE);in.setPrompt("وجّه الكاميرا نحو QR الخاص بالمستفيد");in.setBeepEnabled(true);in.setOrientationLocked(false);in.setCaptureActivity(CaptureActivity.class);in.initiateScan();}
  @Override protected void onActivityResult(int req,int result,Intent data){IntentResult scan=IntentIntegrator.parseActivityResult(req,result,data);if(scan!=null){if(scan.getContents()!=null)findPerson(scan.getContents().trim());else message("تم إلغاء المسح.");return;}super.onActivityResult(req,result,data);}
