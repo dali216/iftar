@@ -82,6 +82,7 @@ public class MainActivity extends Activity {
   Button update=btn("التحقق من وجود تحديث");add(root,update,-1,50,12);update.setOnClickListener(v->checkForUpdate(true));
   add(root,txt("الخدمات",19,ink,true),-1,-2,24);
   action(root,"▦","مسح QR للتوزيع","قراءة البطاقة وتأكيد تسليم الوجبات",()->scan());
+  action(root,"⌕","بحث برقم البطاقة","إدخال رمز QR يدويًا عند تعذّر المسح",()->manualCode());
   action(root,"＋","تسجيل منتفع جديد","حجز QR جاهز وتسجيل بيانات المستفيد",()->registerScreen());
   action(root,"☷","قائمة المنتفعين","بحث ومتابعة جميع الحالات",()->peopleScreen());
   action(root,"⌖","ابدأ مشاركة موقعي","تحديث GPS في الخلفية أثناء مهمة التوزيع",()->requestLocationPermissionAndStart());
@@ -128,6 +129,13 @@ public class MainActivity extends Activity {
  private void scan(){if(Build.VERSION.SDK_INT>=23&&checkSelfPermission(android.Manifest.permission.CAMERA)!=android.content.pm.PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{android.Manifest.permission.CAMERA},CAMERA_PERMISSION_REQUEST);return;}startQrScanner();}
  private void startQrScanner(){try{IntentIntegrator in=new IntentIntegrator(this);in.setDesiredBarcodeFormats(IntentIntegrator.QR_CODE);in.setPrompt("قرّب الكاميرا من رمز QR وخليه داخل الإطار");in.setBeepEnabled(true);in.setOrientationLocked(false);in.setCaptureActivity(CaptureActivity.class);in.initiateScan();}catch(Exception e){message("تعذّر فتح قارئ QR: "+errorText(e));}
  @Override protected void onActivityResult(int req,int result,Intent data){IntentResult scan=IntentIntegrator.parseActivityResult(req,result,data);if(scan!=null){if(scan.getContents()!=null)findPerson(scan.getContents().trim());else message("تم إلغاء المسح.");return;}super.onActivityResult(req,result,data);}
+ private void manualCode(){
+  EditText code=input("رقم البطاقة أو رمز QR",1);
+  new android.app.AlertDialog.Builder(this).setTitle("بحث برقم البطاقة").setView(code)
+   .setNegativeButton("إلغاء",null).setPositiveButton("بحث",(d,w)->{
+    String q=code.getText().toString().trim();if(q.isEmpty())message("أدخل رقم البطاقة.");else findPerson(q);
+   }).show();
+ }
  private void findPerson(String payload){io.execute(()->{try{String q=URLEncoder.encode(payload,"UTF-8");JSONObject r=request("/rest/v1/iftar_people?select=*&qr_payload=eq."+q+"&limit=1",null,"GET",true);JSONArray a=r.optJSONArray("_array");if(a==null||a.length()==0)throw new Exception("رمز QR غير مسجّل.");currentPerson=a.getJSONObject(0);runOnUiThread(this::personScreen);}catch(Exception e){runOnUiThread(()->message(errorText(e)));}});}
  
  private void checkForUpdate(boolean showCurrent){
@@ -192,7 +200,7 @@ public class MainActivity extends Activity {
   Button next=btn("مسح البطاقة التالية");add(root,next,-1,50,12);next.setOnClickListener(v->scan());
   Button showQr=btn("عرض QR وإعادة طباعته");add(root,showQr,-1,50,14);showQr.setOnClickListener(v->qrScreen());
   EditText amount=input("عدد الوجبات",2);amount.setText(remaining>0?"1":"0");add(root,amount,-1,52,18);Button deliver=btn("تأكيد التسليم");add(root,deliver,-1,54,12);deliver.setEnabled(!blocked&&remaining>0);
-  deliver.setOnClickListener(v->{int n;try{n=Integer.parseInt(amount.getText().toString());}catch(Exception e){message("أدخل عددًا صحيحًا.");return;}if(n<1||n>remaining){message("العدد يتجاوز المتبقي.");return;}deliver.setEnabled(false);io.execute(()->{try{JSONObject body=new JSONObject().put("p_person_id",p.getString("id")).put("p_quantity",n);JSONObject res=post("/rest/v1/rpc/record_iftar_delivery",body,true);currentPerson=res;runOnUiThread(()->{message("تم تسجيل تسليم "+n+" وجبة بنجاح.");scan();});}catch(Exception e){runOnUiThread(()->{message(errorText(e));deliver.setEnabled(true);});}});});
+  deliver.setOnClickListener(v->{int n;try{n=Integer.parseInt(amount.getText().toString());}catch(Exception e){message("أدخل عددًا صحيحًا.");return;}if(n<1||n>remaining){message("العدد يتجاوز المتبقي.");return;}new android.app.AlertDialog.Builder(this).setTitle("تأكيد التسليم").setMessage("تسليم "+n+" وجبة إلى "+p.optString("full_name")+"؟").setNegativeButton("رجوع",null).setPositiveButton("تأكيد",(dialog,which)->{deliver.setEnabled(false);io.execute(()->{try{JSONObject body=new JSONObject().put("p_person_id",p.getString("id")).put("p_quantity",n);JSONObject res=post("/rest/v1/rpc/record_iftar_delivery",body,true);currentPerson=res;runOnUiThread(()->{message("تم تسجيل تسليم "+n+" وجبة بنجاح.");scan();});}catch(Exception e){runOnUiThread(()->{message(errorText(e));deliver.setEnabled(true);});}});}).show();});
   Button back=btn("العودة إلى لوحة القيادة");add(root,back,-1,50,12);back.setOnClickListener(v->dashboard());
  }
  private void registerScreen(){
