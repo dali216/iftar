@@ -17,43 +17,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Prepare signing key
-        env:
-          KEYSTORE_BASE64: ${{ secrets.IFTAR_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.IFTAR_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.IFTAR_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.IFTAR_KEY_PASSWORD }}
-        run: |
-          test -n "$KEYSTORE_BASE64" || (echo "Missing signing secrets" && exit 1)
-          echo "$KEYSTORE_BASE64" | base64 --decode > android-apk/iftar-upload.jks
-          echo "IFTAR_KEYSTORE_PATH=$PWD/android-apk/iftar-upload.jks" >> "$GITHUB_ENV"
-          echo "IFTAR_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
-          echo "IFTAR_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
-          echo "IFTAR_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
-      - name: Read app version
-        id: version
-        run: |
-          NAME=$(grep "versionName" android-apk/app/build.gradle | head -1 | sed -E "s/.*'([^']+)'.*/\\1/")
-          CODE=$(grep "versionCode" android-apk/app/build.gradle | head -1 | awk '{print $2}')
-          echo "name=$NAME" >> "$GITHUB_OUTPUT"
-          echo "code=$CODE" >> "$GITHUB_OUTPUT"
-      - name: Build signed release APK
+      - name: Build installable debug APK
         working-directory: android-apk
-        run: gradle assembleRelease
-      - name: Publish release APK
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v${{ steps.version.outputs.name }}
-          name: Iftar Saem ${{ steps.version.outputs.name }}
-          body: "versionCode=${{ steps.version.outputs.code }}"
-          make_latest: true
-          files: android-apk/app/build/outputs/apk/release/app-release.apk
-          fail_on_unmatched_files: true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gradle assembleDebug
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: iftar-saem-15-apk
-          path: android-apk/app/build/outputs/apk/release/app-release.apk
+          name: iftar-saem-15-android-apk
+          path: android-apk/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
