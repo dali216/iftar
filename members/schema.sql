@@ -1,4 +1,4 @@
-create table rk_members(id uuid primary key references auth.users on delete cascade, name text not null, role text not null default 'pending' check(role in('pending','member','admin')), goal int not null default 200);
+create table rk_members(id uuid primary key references auth.users on delete cascade, name text not null, role text not null default 'member' check(role in('pending','member','admin')), goal int not null default 200);
 create table rk_stands(id bigint generated always as identity primary key, name text not null, place text);
 create table rk_shifts(id bigint generated always as identity primary key, day date not null, member_id uuid not null references rk_members on delete cascade, stand_id bigint not null references rk_stands on delete cascade, status text not null default 'planned' check(status in('planned','present','absent')), unique(day,member_id));
 create table rk_tasks(id bigint generated always as identity primary key, day date not null, member_id uuid not null references rk_members on delete cascade, title text not null, points int not null default 5, status text not null default 'todo' check(status in('todo','done','ok')));
