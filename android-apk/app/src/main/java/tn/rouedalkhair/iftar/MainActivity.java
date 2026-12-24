@@ -37,7 +37,7 @@ public class MainActivity extends Activity {
  private final ExecutorService io=Executors.newSingleThreadExecutor();
  private SharedPreferences prefs; private String token="",refreshToken="",uid="";
  private LinearLayout root,content; private EditText searchBox; private TextView statusView;
- private final int navy=Color.rgb(7,29,56),blue=Color.rgb(24,83,130),ink=Color.rgb(16,43,73),muted=Color.rgb(125,147,168);
+ private final int navy=Color.rgb(20,55,48),blue=Color.rgb(32,111,88),ink=Color.rgb(27,52,45),muted=Color.rgb(91,113,105);
  private JSONObject currentPerson; private JSONArray people=new JSONArray(); private String pendingQr=""; private String staffRole=""; private EditText beneficiaryLatField,beneficiaryLngField; private org.osmdroid.views.MapView beneficiaryMap; private static final int CAMERA_PERMISSION_REQUEST=506, BENEFICIARY_LOCATION_PERMISSION_REQUEST=507;
  private long updateDownloadId=-1; private BroadcastReceiver updateReceiver;
 
@@ -47,15 +47,15 @@ public class MainActivity extends Activity {
  private TextView txt(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setGravity(Gravity.RIGHT);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);t.setPadding(0,dp(3),0,dp(3));return t;}
  private LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);return l;}
  private LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(0);l.setGravity(Gravity.CENTER_VERTICAL);l.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);return l;}
- private void base(){ScrollView sc=new ScrollView(this);root=col();root.setPadding(dp(16),dp(16),dp(16),dp(28));root.setBackgroundColor(Color.rgb(232,242,251));sc.setFillViewport(true);sc.addView(root);setContentView(sc);}
+ private void base(){ScrollView sc=new ScrollView(this);root=col();root.setPadding(dp(16),dp(16),dp(16),dp(28));root.setBackgroundColor(Color.rgb(245,247,242));sc.setFillViewport(true);sc.addView(root);setContentView(sc);}
  private void add(LinearLayout p,View v,int w,int h,int top){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(w<0?w:dp(w),h<0?h:dp(h));lp.topMargin=dp(top);p.addView(v,lp);}
  private Button btn(String s){Button b=new Button(this);b.setText(s);b.setTextColor(Color.WHITE);b.setTextSize(14);b.setAllCaps(false);b.setTypeface(null,Typeface.BOLD);b.setBackground(shape(blue,16));return b;}
- private EditText input(String hint,int type){EditText e=new EditText(this);e.setSingleLine(true);e.setTextSize(15);e.setHint(hint);e.setInputType(type);e.setPadding(dp(14),dp(9),dp(14),dp(9));e.setTextColor(ink);e.setHintTextColor(muted);e.setBackground(shape(Color.rgb(247,251,255),14));return e;}
- private void header(String subtitle){LinearLayout h=col();h.setPadding(dp(20),dp(20),dp(20),dp(20));h.setBackground(shape(navy,24));root.addView(h);TextView title=txt("إفطار صائم 15",23,Color.WHITE,true);h.addView(title);h.addView(txt("جمعية رواد الخير · "+subtitle,12,Color.rgb(205,225,242),false));}
+ private EditText input(String hint,int type){EditText e=new EditText(this);e.setSingleLine(true);e.setTextSize(15);e.setHint(hint);e.setInputType(type);e.setPadding(dp(14),dp(9),dp(14),dp(9));e.setTextColor(ink);e.setHintTextColor(muted);e.setBackground(shape(Color.rgb(247,249,246),14));return e;}
+ private void header(String subtitle){LinearLayout h=col();h.setPadding(dp(20),dp(20),dp(20),dp(20));h.setBackground(shape(navy,24));root.addView(h);TextView title=txt("إفطار صائم 15",25,Color.WHITE,true);h.addView(title);h.addView(txt("جمعية رواد الخير · "+subtitle,12,Color.rgb(224,237,228),false));}
  private void message(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
  private void loginScreen(){
   base();LinearLayout c=col();c.setPadding(dp(24),dp(26),dp(24),dp(26));c.setBackground(shape(Color.WHITE,28));add(root,c,-1,-2,70);
-  TextView logo=txt("RK",22,Color.rgb(231,190,106),true);logo.setGravity(Gravity.CENTER);logo.setBackground(shape(navy,20));add(c,logo,60,60,0);
+  TextView logo=txt("ر",26,Color.rgb(231,190,106),true);logo.setGravity(Gravity.CENTER);logo.setBackground(shape(navy,20));add(c,logo,60,60,0);
   add(c,txt("إفطار صائم 15",26,ink,true),-1,-2,22);c.addView(txt("فضاء فريق التوزيع · رواد الخير",13,muted,false));add(c,txt("تسجيل الدخول",20,ink,true),-1,-2,28);
   EditText email=input("البريد الإلكتروني",33),pass=input("كلمة المرور",129);add(c,email,-1,52,8);add(c,pass,-1,52,12);
   Button go=btn("دخول إلى النظام");add(c,go,-1,54,20);TextView status=txt("",13,Color.RED,false);add(c,status,-1,-2,10);
@@ -141,7 +141,7 @@ public class MainActivity extends Activity {
   message("تم طلب إيقاف مشاركة الموقع.");
  }
 
- private void action(LinearLayout parent,String icon,String title,String desc,Runnable run){LinearLayout item=row();item.setPadding(dp(14),dp(14),dp(14),dp(14));item.setBackground(shape(Color.WHITE,18));add(parent,item,-1,-2,10);TextView ic=txt(icon,24,blue,true);ic.setGravity(Gravity.CENTER);ic.setBackground(shape(Color.rgb(235,244,251),15));item.addView(ic,new LinearLayout.LayoutParams(dp(50),dp(50)));LinearLayout labels=col();LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(12),0,0,0);item.addView(labels,lp);labels.addView(txt(title,15,ink,true));labels.addView(txt(desc,11,muted,false));item.setOnClickListener(v->run.run());}
+ private void action(LinearLayout parent,String icon,String title,String desc,Runnable run){LinearLayout item=row();item.setPadding(dp(14),dp(14),dp(14),dp(14));item.setBackground(shape(Color.WHITE,18));add(parent,item,-1,-2,10);TextView ic=txt(icon,24,blue,true);ic.setGravity(Gravity.CENTER);ic.setBackground(shape(Color.rgb(230,242,234),15));item.addView(ic,new LinearLayout.LayoutParams(dp(50),dp(50)));LinearLayout labels=col();LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(12),0,0,0);item.addView(labels,lp);labels.addView(txt(title,15,ink,true));labels.addView(txt(desc,11,muted,false));item.setElevation(dp(1));item.setOnClickListener(v->run.run());}
  private void scan(){if(Build.VERSION.SDK_INT>=23&&checkSelfPermission(android.Manifest.permission.CAMERA)!=android.content.pm.PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{android.Manifest.permission.CAMERA},CAMERA_PERMISSION_REQUEST);return;}startQrScanner();}
  private void startQrScanner(){try{IntentIntegrator in=new IntentIntegrator(this);in.setDesiredBarcodeFormats(IntentIntegrator.QR_CODE);in.setPrompt("قرّب الكاميرا من رمز QR وخليه داخل الإطار");in.setBeepEnabled(true);in.setOrientationLocked(false);in.setCaptureActivity(CaptureActivity.class);in.initiateScan();}catch(Exception e){message("تعذّر فتح قارئ QR: "+errorText(e));}}
  @Override protected void onActivityResult(int req,int result,Intent data){IntentResult scan=IntentIntegrator.parseActivityResult(req,result,data);if(scan!=null){if(scan.getContents()!=null)findPerson(scan.getContents().trim());else message("تم إلغاء المسح.");return;}super.onActivityResult(req,result,data);}
