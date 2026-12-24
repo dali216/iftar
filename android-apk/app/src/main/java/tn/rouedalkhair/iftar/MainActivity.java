@@ -87,6 +87,8 @@ public class MainActivity extends Activity {
   action(root,"☷","قائمة المنتفعين","بحث ومتابعة جميع الحالات",()->peopleScreen());
   action(root,"⌖","ابدأ مشاركة موقعي","تحديث GPS في الخلفية أثناء مهمة التوزيع",()->requestLocationPermissionAndStart());
   action(root,"■","أوقف مشاركة موقعي","إيقاف التتبع وإزالة الإشعار الدائم",()->stopLocationSharing());
+  action(root,"＋","وصل تبرّع","تسجيل تبرّع وطباعة وصل رسمي",()->donationScreen());
+  if("admin".equals(staffRole))action(root,"▤","سجلّ التبرعات","عرض جميع التبرعات المسجّلة",()->donationLedgerScreen());
   if("admin".equals(staffRole))action(root,"▣","لوحة الإدارة","إحصائيات مفصلة وخريطة مواقع المنتفعين",()->adminDashboardScreen());
   io.execute(()->{try{JSONObject res=request("/rest/v1/iftar_people?select=meals_allocated,meals_delivered",null,"GET",true);JSONArray a=res.optJSONArray("_array");int al=0,de=0,n=a==null?0:a.length();for(int i=0;i<n;i++){al+=a.getJSONObject(i).optInt("meals_allocated");de+=a.getJSONObject(i).optInt("meals_delivered");}final String[] v={""+n,""+al,""+de,""+(al-de)};runOnUiThread(()->{for(int i=0;i<4;i++)values[i].setText(v[i]);});}catch(Exception e){runOnUiThread(()->message("تعذّر تحميل الإحصائيات: "+errorText(e)));}});
  }
@@ -216,6 +218,88 @@ public class MainActivity extends Activity {
  private int peopleFilter=0;
  private void peopleScreen(){peopleFilter=0;base();header("قائمة المنتفعين");searchBox=input("بحث بالاسم أو الهاتف أو المنطقة",1);add(root,searchBox,-1,50,14);LinearLayout filters=row();add(root,filters,-1,48,8);Button all=btn("الكل"),pending=btn("باقي وجبات"),done=btn("تم التسليم");filters.addView(all,new LinearLayout.LayoutParams(0,-1,1));filters.addView(pending,new LinearLayout.LayoutParams(0,-1,1));filters.addView(done,new LinearLayout.LayoutParams(0,-1,1));all.setOnClickListener(v->{peopleFilter=0;renderPeople(searchBox.getText().toString());});pending.setOnClickListener(v->{peopleFilter=1;renderPeople(searchBox.getText().toString());});done.setOnClickListener(v->{peopleFilter=2;renderPeople(searchBox.getText().toString());});content=col();add(root,content,-1,-2,12);searchBox.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){renderPeople(s.toString());}public void afterTextChanged(Editable e){}});io.execute(()->{try{JSONObject res=request("/rest/v1/iftar_people?select=*&order=created_at.desc&limit=1000",null,"GET",true);people=res.optJSONArray("_array");if(people==null)people=new JSONArray();runOnUiThread(()->renderPeople(""));}catch(Exception e){runOnUiThread(()->message(errorText(e)));}});Button back=btn("لوحة القيادة");add(root,back,-1,50,16);back.setOnClickListener(v->dashboard());}
  private void renderPeople(String q){if(content==null)return;content.removeAllViews();if(people==null)return;for(int i=0;i<people.length();i++){JSONObject p=people.optJSONObject(i);if(p==null)continue;int allocated=p.optInt("meals_allocated"),delivered=p.optInt("meals_delivered");if(peopleFilter==1&&delivered>=allocated)continue;if(peopleFilter==2&&delivered<allocated)continue;String full=p.optString("full_name"),phone=p.optString("phone"),zone=p.optString("zone");String hay=(full+" "+phone+" "+zone+" "+p.optString("qr_payload")).toLowerCase(Locale.ROOT);if(!hay.contains(q.toLowerCase(Locale.ROOT)))continue;LinearLayout card=col();card.setPadding(dp(14),dp(14),dp(14),dp(14));card.setBackground(shape(Color.WHITE,16));add(content,card,-1,-2,8);card.addView(txt(full,16,ink,true));card.addView(txt("الهاتف: "+phone+"  ·  المنطقة: "+zone,12,muted,false));card.addView(txt("QR: "+p.optString("qr_payload"),11,blue,false));card.addView(txt("المسلّم "+p.optInt("meals_delivered")+" / "+p.optInt("meals_allocated")+" وجبة",13,ink,true));card.setOnClickListener(v->{currentPerson=p;personScreen();});}}
+
+
+ private EditText donationDonor,donationAmount,donationGoods,donationQty;
+ private String lastDonationJson="";
+ private void donationScreen(){
+  base();header("وصل تبرّع");
+  add(root,txt("تسجيل تبرّع جديد",20,ink,true),-1,-2,18);
+  donationDonor=input("اسم المتبرّع (اختياري)",1);
+  add(root,donationDonor,-1,52,10);
+  RadioGroup kind=new RadioGroup(this);kind.setOrientation(RadioGroup.VERTICAL);kind.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+  RadioButton cash=new RadioButton(this);cash.setText("تبرّع مالي");cash.setId(View.generateViewId());
+  RadioButton goods=new RadioButton(this);goods.setText("تبرّع عيني / مواد");goods.setId(View.generateViewId());
+  kind.addView(cash);kind.addView(goods);cash.setChecked(true);add(root,kind,-1,-2,10);
+  donationAmount=input("المبلغ بالدينار التونسي",8194);
+  donationGoods=input("نوع المواد المتبرّع بها",1);
+  donationQty=input("الكمية (اختياري)",1);
+  add(root,donationAmount,-1,52,8);add(root,donationGoods,-1,52,8);add(root,donationQty,-1,52,8);
+  Runnable toggle=()->{boolean isCash=cash.isChecked();donationAmount.setVisibility(isCash?View.VISIBLE:View.GONE);donationGoods.setVisibility(isCash?View.GONE:View.VISIBLE);donationQty.setVisibility(isCash?View.GONE:View.VISIBLE);};
+  kind.setOnCheckedChangeListener((g,id)->toggle.run());toggle.run();
+  Button save=btn("حفظ التبرّع وإنشاء الوصل");add(root,save,-1,54,16);
+  save.setOnClickListener(v->{
+   String donor=donationDonor.getText().toString().trim();if(donor.isEmpty())donor="فاعل خير";
+   boolean isCash=cash.isChecked();double amount=0;String goodsText=donationGoods.getText().toString().trim();int qty=0;
+   try{if(isCash){amount=Double.parseDouble(donationAmount.getText().toString().trim().replace(',','.'));if(amount<=0)throw new Exception();}else{if(goodsText.isEmpty())throw new Exception();String q=donationQty.getText().toString().trim();qty=q.isEmpty()?1:Integer.parseInt(q);if(qty<1)throw new Exception();}}catch(Exception ex){message("تثبّت من المبلغ أو نوع المواد والكمية.");return;}
+   final String donorName=donor;final double money=amount;final int quantity=qty;save.setEnabled(false);
+   io.execute(()->{try{
+    JSONObject body=new JSONObject().put("donor_name",donorName).put("donation_type",isCash?"مالي":"عيني").put("amount_tnd",isCash?money:JSONObject.NULL).put("goods_description",isCash?JSONObject.NULL:goodsText).put("quantity",isCash?JSONObject.NULL:quantity).put("received_by",uid);
+    JSONObject response=request("/rest/v1/iftar_donations",body,"POST",true);
+    JSONArray arr=response.optJSONArray("_array");if(arr==null||arr.length()==0)throw new Exception("لم يتم إرجاع بيانات الوصل من قاعدة البيانات.");
+    JSONObject saved=arr.getJSONObject(0);lastDonationJson=saved.toString();
+    runOnUiThread(()->{save.setEnabled(true);donationReceiptScreen(saved);});
+   }catch(Exception ex){runOnUiThread(()->{save.setEnabled(true);message("تعذّر حفظ التبرّع: "+errorText(ex));});}});
+  });
+  Button back=btn("رجوع");add(root,back,-1,48,10);back.setOnClickListener(v->dashboard());
+ }
+ private void donationReceiptScreen(JSONObject d){
+  base();header("وصل تبرّع");
+  LinearLayout paper=col();paper.setPadding(dp(20),dp(22),dp(20),dp(22));paper.setBackground(shape(Color.WHITE,12));add(root,paper,-1,-2,14);
+  TextView logo=txt("جمعية رواد الخير",23,Color.rgb(15,110,55),true);logo.setGravity(Gravity.CENTER);paper.addView(logo);
+  TextView sub=txt("Association Roued Al Khair",13,Color.rgb(15,110,55),false);sub.setGravity(Gravity.CENTER);paper.addView(sub);
+  TextView title=txt("وصل تبرّع",25,Color.BLACK,true);title.setGravity(Gravity.CENTER);add(paper,title,-1,-2,18);
+  String number=d.optString("receipt_no","—");String date=d.optString("created_at","");if(date.length()>=10)date=date.substring(0,10);
+  paper.addView(txt("رقم الوصل: "+number,15,ink,true));paper.addView(txt("التاريخ: "+date,14,ink,false));paper.addView(txt("اسم المتبرّع: "+d.optString("donor_name","فاعل خير"),15,ink,false));
+  paper.addView(txt("نوع التبرّع: "+(d.optString("donation_type").equals("مالي")?"مالي":"عيني"),15,ink,false));
+  if(d.optString("donation_type").equals("مالي"))paper.addView(txt("المبلغ: "+d.optString("amount_tnd")+" دينار تونسي",18,ink,true));
+  else{paper.addView(txt("المواد: "+d.optString("goods_description"),15,ink,true));paper.addView(txt("الكمية: "+d.optString("quantity"),14,ink,false));}
+  View line=new View(this);line.setBackgroundColor(Color.rgb(20,110,55));add(paper,line,-1,1,14);
+  TextView thanks=txt("شكراً لكم على مساهمتكم ودعمكم.",16,Color.rgb(15,110,55),true);thanks.setGravity(Gravity.CENTER);add(paper,thanks,-1,-2,16);
+  paper.addView(txt("إمضاء المستلم: ................................",13,ink,false));
+  Button print=btn("طباعة الوصل / حفظ PDF");add(root,print,-1,54,14);print.setOnClickListener(v->printDonationReceipt(d));
+  Button back=btn("رجوع للوحة القيادة");add(root,back,-1,48,10);back.setOnClickListener(v->dashboard());
+ }
+ private void printDonationReceipt(JSONObject d){
+  PrintManager pm=(PrintManager)getSystemService(PRINT_SERVICE);
+  pm.print("Donation-"+d.optString("receipt_no"),new PrintDocumentAdapter(){
+   public void onLayout(PrintAttributes oldA,PrintAttributes newA,CancellationSignal s,LayoutResultCallback cb,Bundle extras){if(s.isCanceled())return;cb.onLayoutFinished(new PrintDocumentInfo.Builder("donation-receipt.pdf").setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT).setPageCount(1).build(),true);}
+   public void onWrite(PageRange[] pages,android.os.ParcelFileDescriptor dest,CancellationSignal s,WriteResultCallback cb){
+    android.graphics.pdf.PdfDocument pdf=new android.graphics.pdf.PdfDocument();
+    try(java.io.FileOutputStream out=new java.io.FileOutputStream(dest.getFileDescriptor())){
+     android.graphics.pdf.PdfDocument.Page page=pdf.startPage(new android.graphics.pdf.PdfDocument.PageInfo.Builder(595,842,1).create());Canvas canvas=page.getCanvas();Paint p=new Paint(3);
+     p.setColor(Color.rgb(20,110,55));p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2);canvas.drawRoundRect(28,28,567,814,12,12,p);p.setStyle(Paint.Style.FILL);
+     p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.create(Typeface.DEFAULT,Typeface.BOLD));p.setTextSize(25);canvas.drawText("جمعية رواد الخير",297,95,p);p.setTextSize(14);canvas.drawText("Association Roued Al Khair",297,122,p);
+     p.setColor(Color.BLACK);p.setTextSize(27);canvas.drawText("وصل تبرّع",297,190,p);p.setTextAlign(Paint.Align.RIGHT);p.setTextSize(17);
+     String date=d.optString("created_at","");if(date.length()>=10)date=date.substring(0,10);
+     String[] rows={"رقم الوصل: "+d.optString("receipt_no"),"التاريخ: "+date,"اسم المتبرّع: "+d.optString("donor_name","فاعل خير"),"نوع التبرّع: "+d.optString("donation_type")};
+     int y=260;for(String row:rows){canvas.drawText(row,535,y,p);y+=48;}
+     if(d.optString("donation_type").equals("مالي")){p.setTypeface(Typeface.create(Typeface.DEFAULT,Typeface.BOLD));canvas.drawText("المبلغ: "+d.optString("amount_tnd")+" دينار تونسي",535,y,p);y+=52;}
+     else{canvas.drawText("المواد: "+d.optString("goods_description"),535,y,p);y+=48;canvas.drawText("الكمية: "+d.optString("quantity"),535,y,p);y+=52;}
+     p.setColor(Color.rgb(20,110,55));p.setTextAlign(Paint.Align.CENTER);p.setTextSize(18);canvas.drawText("شكراً لكم على مساهمتكم ودعمكم",297,y+45,p);
+     p.setColor(Color.BLACK);p.setTextSize(15);canvas.drawText("إمضاء المستلم: ................................",420,710,p);
+     pdf.finishPage(page);pdf.writeTo(out);cb.onWriteFinished(new PageRange[]{PageRange.ALL_PAGES});
+    }catch(Exception ex){cb.onWriteFailed(ex.getMessage());}finally{pdf.close();}
+   }
+  },new PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).setResolution(new PrintAttributes.Resolution("iftar","Iftar",300,300)).setMinMargins(new PrintAttributes.Margins(18,18,18,18)).build());
+ }
+ private void donationLedgerScreen(){
+  base();header("سجلّ التبرعات");TextView info=txt("جاري تحميل السجلّ…",13,muted,false);add(root,info,-1,-2,12);
+  LinearLayout list=col();add(root,list,-1,-2,8);
+  Button refresh=btn("تحديث السجلّ");add(root,refresh,-1,48,10);refresh.setOnClickListener(v->donationLedgerScreen());
+  Button back=btn("رجوع");add(root,back,-1,48,10);back.setOnClickListener(v->dashboard());
+  io.execute(()->{try{JSONObject res=request("/rest/v1/iftar_donations?select=*&order=created_at.desc&limit=500",null,"GET",true);JSONArray arr=res.optJSONArray("_array");runOnUiThread(()->{info.setText("عدد الإيصالات: "+(arr==null?0:arr.length()));if(arr!=null)for(int i=0;i<arr.length();i++){JSONObject d=arr.optJSONObject(i);if(d==null)continue;LinearLayout card=col();card.setPadding(dp(14),dp(12),dp(14),dp(12));card.setBackground(shape(Color.WHITE,14));add(list,card,-1,-2,7);card.addView(txt(d.optString("receipt_no")+" · "+d.optString("donor_name"),15,ink,true));String detail=d.optString("donation_type").equals("مالي")?d.optString("amount_tnd")+" د.ت":d.optString("goods_description")+" · "+d.optString("quantity");card.addView(txt(detail+" · "+d.optString("created_at").substring(0,10),12,muted,false));Button reprint=btn("عرض / إعادة طباعة");add(card,reprint,-1,42,8);reprint.setOnClickListener(v->donationReceiptScreen(d));}});}catch(Exception ex){runOnUiThread(()->info.setText("تعذّر تحميل السجلّ: "+errorText(ex)));}});
+ }
 
  @Override protected void onResume(){super.onResume();if(beneficiaryMap!=null)beneficiaryMap.onResume();}
  @Override protected void onPause(){if(beneficiaryMap!=null)beneficiaryMap.onPause();super.onPause();}
