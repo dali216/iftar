@@ -64,6 +64,7 @@ public class MainActivity extends Activity {
  private void saveSession(JSONObject o)throws Exception{token=o.getString("access_token");refreshToken=o.optString("refresh_token","");uid=o.getJSONObject("user").getString("id");prefs.edit().putString("token",token).putString("refresh",refreshToken).putString("uid",uid).apply();}
  private JSONObject request(String path,JSONObject body,String method,boolean auth)throws Exception{
   Request.Builder b=new Request.Builder().url(BASE+path).addHeader("apikey",API_KEY).addHeader("Accept","application/json");
+  if(path.startsWith("/rest/v1/iftar_donations")&&method.equals("POST"))b.addHeader("Prefer","return=representation");
   if(auth&&!token.isEmpty())b.addHeader("Authorization","Bearer "+token);
   if(body!=null)b.addHeader("Content-Type","application/json").method(method,RequestBody.create(body.toString(),MediaType.parse("application/json")));
   else b.method(method,method.equals("GET")?null:RequestBody.create(new byte[0],null));
@@ -244,7 +245,7 @@ public class MainActivity extends Activity {
    try{if(isCash){amount=Double.parseDouble(donationAmount.getText().toString().trim().replace(',','.'));if(amount<=0)throw new Exception();}else{if(goodsText.isEmpty())throw new Exception();String q=donationQty.getText().toString().trim();qty=q.isEmpty()?1:Integer.parseInt(q);if(qty<1)throw new Exception();}}catch(Exception ex){message("تثبّت من المبلغ أو نوع المواد والكمية.");return;}
    final String donorName=donor;final double money=amount;final int quantity=qty;save.setEnabled(false);
    io.execute(()->{try{
-    JSONObject body=new JSONObject().put("donor_name",donorName).put("donation_type",isCash?"مالي":"عيني").put("amount_tnd",isCash?money:JSONObject.NULL).put("goods_description",isCash?JSONObject.NULL:goodsText).put("quantity",isCash?JSONObject.NULL:quantity).put("received_by",uid);
+    JSONObject body=new JSONObject().put("donor_name",donorName).put("donation_type",isCash?"مالي":"عيني").put("amount_tnd",isCash?money:JSONObject.NULL).put("goods_description",isCash?JSONObject.NULL:goodsText).put("quantity",isCash?JSONObject.NULL:quantity).put("received_by",uid).put("created_by",uid);
     JSONObject response=request("/rest/v1/iftar_donations",body,"POST",true);
     JSONArray arr=response.optJSONArray("_array");if(arr==null||arr.length()==0)throw new Exception("لم يتم إرجاع بيانات الوصل من قاعدة البيانات.");
     JSONObject saved=arr.getJSONObject(0);lastDonationJson=saved.toString();
