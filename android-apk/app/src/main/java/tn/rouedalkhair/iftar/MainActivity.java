@@ -59,7 +59,20 @@ public class MainActivity extends Activity {
   add(c,txt("إفطار صائم 15",26,ink,true),-1,-2,22);c.addView(txt("فضاء فريق التوزيع · رواد الخير",13,muted,false));add(c,txt("تسجيل الدخول",20,ink,true),-1,-2,28);
   EditText email=input("البريد الإلكتروني",33),pass=input("كلمة المرور",129);add(c,email,-1,52,8);add(c,pass,-1,52,12);
   Button go=btn("دخول إلى النظام");add(c,go,-1,54,20);TextView status=txt("",13,Color.RED,false);add(c,status,-1,-2,10);
+  Button signup=btn("إنشاء حساب متطوّع");add(c,signup,-1,48,10);signup.setOnClickListener(v->signupDialog());
   go.setOnClickListener(v->{String em=email.getText().toString().trim(),pw=pass.getText().toString();if(em.isEmpty()||pw.isEmpty()){status.setText("أدخل البريد وكلمة المرور.");return;}go.setEnabled(false);status.setTextColor(blue);status.setText("جاري التحقق…");io.execute(()->{try{JSONObject body=new JSONObject().put("email",em).put("password",pw);JSONObject res=post("/auth/v1/token?grant_type=password",body,false);saveSession(res);runOnUiThread(this::verifyStaff);}catch(Exception ex){runOnUiThread(()->{status.setText(errorText(ex));go.setEnabled(true);});}});});
+ }
+ private void signupDialog(){
+  LinearLayout form=col();form.setPadding(dp(20),dp(12),dp(20),dp(12));
+  EditText email=input("البريد الإلكتروني",33),pass=input("كلمة المرور (8 أحرف على الأقل)",129);
+  add(form,email,-1,52,8);add(form,pass,-1,52,10);
+  android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("إنشاء حساب متطوّع").setMessage("يلزم موافقة الإدارة قبل الدخول للنظام.").setView(form).setNegativeButton("إلغاء",null).setPositiveButton("إنشاء",null).create();
+  dialog.setOnShowListener(d->dialog.getButton(-1).setOnClickListener(v->{
+   String em=email.getText().toString().trim(),pw=pass.getText().toString();
+   if(!android.util.Patterns.EMAIL_ADDRESS.matcher(em).matches()||pw.length()<8){message("تثبّت من البريد وكلمة المرور.");return;}
+   dialog.getButton(-1).setEnabled(false);
+   io.execute(()->{try{post("/auth/v1/signup",new JSONObject().put("email",em).put("password",pw),false);runOnUiThread(()->{dialog.dismiss();message("تم طلب إنشاء الحساب. أكّد بريدك إن لزم، ثم اطلب تفعيلك من الإدارة.");});}catch(Exception e){runOnUiThread(()->{dialog.getButton(-1).setEnabled(true);message(errorText(e));});}});
+  }));dialog.show();
  }
  private void saveSession(JSONObject o)throws Exception{token=o.getString("access_token");refreshToken=o.optString("refresh_token","");uid=o.getJSONObject("user").getString("id");prefs.edit().putString("token",token).putString("refresh",refreshToken).putString("uid",uid).apply();}
  private JSONObject request(String path,JSONObject body,String method,boolean auth)throws Exception{
